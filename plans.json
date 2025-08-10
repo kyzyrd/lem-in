@@ -1,0 +1,40 @@
+
+{
+    "structs": [
+        {
+            "common" : {
+                "node" : {
+                    "name" : "string",
+                    "X, Y": "int",
+                    "neighbors": "[]*node"
+                }
+            },
+            "forParsing" : {
+                "rawColony": { 
+                    "numLems": "int",
+                    "rooms": "string",
+                    "start": "*string",
+                    "end": "*string",
+                    "links": "string"
+                }
+            }
+        }
+    ],
+
+    "algoritm": {
+        "прочитать файл": false,
+        "solve": {
+            "parse file": {
+                "get rawColony from colonyText": false,
+                "validate rawColony": false,
+                "get colony from rawColony": false
+            },
+            "try solve": {
+                "has solution": false,
+                "find all paths": false,
+                "shedule" : false
+            }
+        },
+        "вывести ответ": false
+    }
+}
