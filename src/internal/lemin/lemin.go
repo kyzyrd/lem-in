@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -16,12 +17,11 @@ type node struct {
 }
 
 type RawColony struct {
-	numLems  int
-	rooms    []string
-	start    *string
-	end      *string
-	links    []string
-	comments []string
+	numLems int
+	rooms   []string
+	start   *string
+	end     *string
+	links   []string
 }
 
 type colony struct {
@@ -49,12 +49,12 @@ func parseInput(input string) (colony, error) {
 
 	rawCln, err := getRawColony(input)
 	if err != nil {
-		fmt.Println("ERROR: invalid data format 11")
+		fmt.Println("ERROR: invalid data format")
 		os.Exit(1)
 	}
 
 	if !validateRawColony(rawCln) {
-		fmt.Println("ERROR: invalid data format 22")
+		fmt.Println("ERROR: invalid data format")
 		os.Exit(1)
 	}
 
@@ -66,56 +66,43 @@ func parseInput(input string) (colony, error) {
 func getRawColony(input string) (RawColony, error) {
 	rawCln := RawColony{}
 
-	pattern := `^\s*\d+\s*$|^\s*(\d+|\w+)\s+\d+\s+\d+\s*$|^\s*##\s*start\s*$|^\s*##\s*end\s*$|^\s*(\d+|\w+)\s*-\s*(\d+|\w+)\s*$|^\s*#.*$`
+	numLemsPtrn := regexp.MustCompile(`^\s*\d+\s*$`)
+	roomPtrn := regexp.MustCompile(`^\s*(\d+|\w+)\s+\d+\s+\d+\s*$`)
+	startPtrn := regexp.MustCompile(`^\s*##\s*start\s*$`)
+	endPtrn := regexp.MustCompile(`^\s*##\s*end\s*$`)
+	linkPtrn := regexp.MustCompile(`^\s*(\d+|\w+)\s*-\s*(\d+|\w+)\s*$`)
 
-	re := regexp.MustCompile(pattern)
+	// full regexp ^\s*\d+\s*$|^\s*(\d+|\w+)\s+\d+\s+\d+\s*$|^\s*##\s*start\s*$|^\s*##\s*end\s*$|^\s*(\d+|\w+)\s*-\s*(\d+|\w+)\s*$|^\s*#.*$
 
 	lines := strings.Split(input, "\n")
-	var lastTag string
-	for _, line := range lines {
-		matches := re.FindStringSubmatch(line)
-		// 	if matches == nil {
-		// 		continue
-		// 	}
 
-		// 	groupNames := re.SubexpNames()
+	for i := 0; i < len(lines); i++ {
+		switch {
+		case numLemsPtrn.MatchString(lines[i]):
+			if n, err := strconv.Atoi(strings.TrimSpace(lines[i])); err == nil {
+				rawCln.numLems = n
+			}
 
-		// 	for i, name := range groupNames {
-		// 		if i == 0 || matches[i] == "" {
-		// 			continue
-		// 		}
+		case startPtrn.MatchString(lines[i]):
+			if i+1 < len(lines) && roomPtrn.MatchString(lines[i+1]) {
+				rawCln.rooms = append(rawCln.rooms, lines[i+1])
+				rawCln.start = &rawCln.rooms[len(rawCln.rooms)-1]
+				i++
+			}
 
-		// 		switch name {
-		// 		case "numLems":
-		// 			val, err := strconv.Atoi(matches[i])
-		// 			if err != nil {
-		// 				return rawCln, err
-		// 			}
-		// 			rawCln.numLems = val
+		case endPtrn.MatchString(lines[i]):
+			if i+1 < len(lines) && roomPtrn.MatchString(lines[i+1]) {
+				rawCln.rooms = append(rawCln.rooms, lines[i+1])
+				rawCln.end = &rawCln.rooms[len(rawCln.rooms)-1]
+				i++
+			}
 
-		// 		case "room":
-		// 			rawCln.rooms = append(rawCln.rooms, matches[i])
-		// 			if lastTag == "start" {
-		// 				rawCln.start = &rawCln.rooms[len(rawCln.rooms)-1]
-		// 			} else if lastTag == "end" {
-		// 				rawCln.end = &rawCln.rooms[len(rawCln.rooms)-1]
-		// 			}
-		// 			lastTag = ""
+		case roomPtrn.MatchString(lines[i]):
+			rawCln.rooms = append(rawCln.rooms, lines[i])
 
-		// 		case "start":
-		// 			lastTag = "start"
-
-		// 		case "end":
-		// 			lastTag = "end"
-
-		// 		case "link":
-		// 			rawCln.links = append(rawCln.links, matches[i])
-
-		// 		case "comment":
-		// 			rawCln.comments = append(rawCln.comments, matches[i])
-		// 		}
-		// 	}
-
+		case linkPtrn.MatchString(lines[i]):
+			rawCln.links = append(rawCln.links, lines[i])
+		}
 	}
 
 	// fmt.Printf("numLems: %d\n", rawCln.numLems)
@@ -123,7 +110,6 @@ func getRawColony(input string) (RawColony, error) {
 	// fmt.Printf("start: %v\n", *rawCln.start)
 	// fmt.Printf("end: %v\n", *rawCln.end)
 	// fmt.Printf("links: %v\n", rawCln.links)
-	// fmt.Printf("comments: %v\n", rawCln.comments)
 
 	return rawCln, nil
 }
@@ -131,6 +117,18 @@ func getRawColony(input string) (RawColony, error) {
 //--------------------------------------------------------------------------------------|
 
 func validateRawColony(rawCln RawColony) bool {
+	if rawCln.numLems < 1 {
+		fmt.Println("ERROR: invalid data format, invalid number of Ants")
+		os.Exit(1)
+	}
+	if rawCln.start == nil {
+		fmt.Println("ERROR: invalid data format, no start room found")
+		os.Exit(1)
+	}
+	if rawCln.end == nil {
+		fmt.Println("ERROR: invalid data format, no end room found")
+		os.Exit(1)
+	}
 
 	return true
 }
@@ -140,5 +138,6 @@ func validateRawColony(rawCln RawColony) bool {
 func trySolve(cln colony) ([]string, error) {
 	var solution []string
 
+	// message if no solution exists
 	return solution, nil
 }

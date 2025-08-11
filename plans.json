@@ -25,7 +25,7 @@
         "прочитать файл": true,
         "solve": {
             "parse file": {
-                "get rawColony from colonyText": false,
+                "get rawColony from colonyText": true,
                 "validate rawColony": false,
                 "get colony from rawColony": false
             },
