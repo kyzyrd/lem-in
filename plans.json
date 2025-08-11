@@ -22,7 +22,7 @@
     ],
 
     "algoritm": {
-        "прочитать файл": false,
+        "прочитать файл": true,
         "solve": {
             "parse file": {
                 "get rawColony from colonyText": false,

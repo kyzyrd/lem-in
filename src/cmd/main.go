@@ -20,7 +20,7 @@ func main() {
 		log.Fatal(err.Error())
 	}
 
-	fmt.Printf("%s\n", input)
+	fmt.Println(input)
 	for _, line := range solution {
 		fmt.Println(line)
 	}
