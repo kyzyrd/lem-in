@@ -14,8 +14,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err.Error())
 	}
-	// fmt.Println(string(input))
-	// fmt.Println("===================================================================================================")
+	fmt.Println(string(input))
+	fmt.Println("===================================================================================================")
 
 	solution, err := lemin.Solve(string(input))
 	if err != nil {

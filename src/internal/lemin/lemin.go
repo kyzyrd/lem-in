@@ -53,10 +53,7 @@ func parseInput(input string) (colony, error) {
 		os.Exit(1)
 	}
 
-	if !validateRawColony(rawCln) {
-		fmt.Println("ERROR: invalid data format")
-		os.Exit(1)
-	}
+	rawCln = validateRawColony(rawCln)
 
 	return cln, nil
 }
@@ -89,7 +86,6 @@ func getRawColony(input string) (RawColony, error) {
 				rawCln.start = &rawCln.rooms[len(rawCln.rooms)-1]
 				i++
 			}
-
 		case endPtrn.MatchString(lines[i]):
 			if i+1 < len(lines) && roomPtrn.MatchString(lines[i+1]) {
 				rawCln.rooms = append(rawCln.rooms, lines[i+1])
@@ -105,18 +101,12 @@ func getRawColony(input string) (RawColony, error) {
 		}
 	}
 
-	// fmt.Printf("numLems: %d\n", rawCln.numLems)
-	// fmt.Printf("rooms: %v\n", rawCln.rooms)
-	// fmt.Printf("start: %v\n", *rawCln.start)
-	// fmt.Printf("end: %v\n", *rawCln.end)
-	// fmt.Printf("links: %v\n", rawCln.links)
-
 	return rawCln, nil
 }
 
 //--------------------------------------------------------------------------------------|
 
-func validateRawColony(rawCln RawColony) bool {
+func validateRawColony(rawCln RawColony) RawColony {
 	if rawCln.numLems < 1 {
 		fmt.Println("ERROR: invalid data format, invalid number of Ants")
 		os.Exit(1)
@@ -130,7 +120,13 @@ func validateRawColony(rawCln RawColony) bool {
 		os.Exit(1)
 	}
 
-	return true
+	// fmt.Printf("numLems: %d\n", rawCln.numLems)
+	// fmt.Printf("rooms: %v\n", rawCln.rooms)
+	// fmt.Printf("start: %v\n", *rawCln.start)
+	// fmt.Printf("end: %v\n", *rawCln.end)
+	// fmt.Printf("links: %v\n", rawCln.links)
+
+	return rawCln
 }
 
 //--------------------------------------------------------------------------------------|
