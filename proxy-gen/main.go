@@ -14,7 +14,7 @@ import (
 //--------------------------------------------------------------------------------------|
 
 const (
-	TARGET    = "https://programforyou.ru"
+	TARGET    = "https://programforyou.ru/graph-redactor"
 	SERV_IP   = "127.0.0.1"
 	SERV_PORT = uint16(8080)
 )
@@ -23,7 +23,7 @@ const (
 
 func proxy(w http.ResponseWriter, r *http.Request) {
 	u, _ := url.Parse(TARGET)
-	u.Path = r.URL.Path
+	u.Path = "/graph-redactor" + r.URL.Path
 	u.RawQuery = r.URL.RawQuery
 
 	req, err := http.NewRequest(r.Method, u.String(), r.Body)
