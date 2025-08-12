@@ -1,14 +1,12 @@
 package main
 
 import (
-	"encoding/json"
+	"bytes"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
-	"os"
-	"path"
 	"strings"
 )
 
@@ -22,25 +20,16 @@ const (
 
 //--------------------------------------------------------------------------------------|
 
-type room struct {
-	name string
-	x, y int
-}
-
-//--------------------------------------------------------------------------------------|
-
-type link struct {
-	v1, v2 int
-}
-
-//--------------------------------------------------------------------------------------|
-
 func proxy(w http.ResponseWriter, r *http.Request) {
 	u, _ := url.Parse(TARGET)
 	u.Path = r.URL.Path
 	u.RawQuery = r.URL.RawQuery
 
-	req, _ := http.NewRequest(r.Method, u.String(), r.Body)
+	req, err := http.NewRequest(r.Method, u.String(), r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	req.Header = r.Header.Clone()
 
 	resp, err := http.DefaultClient.Do(req)
@@ -49,83 +38,64 @@ func proxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
-	fmt.Fprintln(os.Stderr, resp.Header)
 
-	ext := strings.ToLower(path.Ext(r.URL.Path))
-	if ext == ".json" || ext == ".graph" {
-		serveFakeFile(w, resp)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		http.Error(w, "failed to read response body", http.StatusInternalServerError)
 		return
 	}
+	body = replaceSaveFile(body)
 
 	for k, v := range resp.Header {
+		if strings.ToLower(k) == "content-length" {
+			w.Header().Set("Content-Length", fmt.Sprint(len(body)))
+			continue
+		}
 		for _, vv := range v {
 			w.Header().Add(k, vv)
 		}
 	}
 
 	w.WriteHeader(resp.StatusCode)
-	io.Copy(w, resp.Body)
+	w.Write(body)
 }
 
-// --------------------------------------------------------------------------------------|
+//--------------------------------------------------------------------------------------|
 
-func serveFakeFile(w http.ResponseWriter, resp *http.Response) {
-	fmt.Printf("serveFakeFile\n")
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusInternalServerError)
-		return
+func replaceSaveFile(body []byte) []byte {
+	old := []byte(`GraphRedactor.prototype.SaveFile = function() {
+    let graph = {
+        x0: this.x0,
+        y0: this.y0,
+        vertices: this.vertices.ToJSON(),
+        edges: this.edges.map((edge) => edge.ToJSON(this.vertices)),
+        texts: this.texts.map((text) => text.ToJSON())
+    }
+
+    this.SaveObject(new Blob([JSON.stringify(graph)], { type: 'application/octet-stream' }), SAVE_FILE_NAME)
+}`)
+
+	newCode := []byte(`// lignigno
+GraphRedactor.prototype.SaveFile = function() {
+    const vertices = this.vertices;
+    const linesLignigno = vertices.map(v => ` + "${v.name} ${v.x} ${v.y}" + `);
+
+    const edges = this.edges.map(e => {
+        const from = vertices[e.vertex1].name;
+        const to = vertices[e.vertex2].name;
+        return ` + "${from}-${to}" + `;
+    });
+
+    const content = [...linesLignigno, '', ...edges].join('\n');
+    this.SaveObject(new Blob([content], { type: 'text/plain' }), "graph.json");
+}`)
+
+	newBody := bytes.Replace(body, old, newCode, 1)
+	if len(newBody) == len(body) {
+		return append(body, []byte("\n\033[38;2;255;0;128m<!-- Unicorn!!! -->\033[m\n")...)
 	}
 
-	var data struct {
-		Vertices []struct {
-			X    int    `json:"x"`
-			Y    int    `json:"y"`
-			Name string `json:"name"`
-		} `json:"vertices"`
-		Edges []struct {
-			Vertex1 int `json:"vertex1"`
-			Vertex2 int `json:"vertex2"`
-		} `json:"edges"`
-	}
-
-	err = json.Unmarshal(body, &data)
-	if err == nil {
-		maxLN := 0
-		rooms := make([]room, len(data.Vertices))
-		for i, v := range data.Vertices {
-			rooms[i] = room{name: v.Name, x: v.X, y: v.Y}
-			maxLN = max(maxLN, len([]rune(v.Name)))
-		}
-
-		links := make([]link, len(data.Edges))
-		for i, e := range data.Edges {
-			links[i] = link{v1: e.Vertex1, v2: e.Vertex2}
-		}
-
-		for i, r := range rooms {
-			fmt.Printf("room[%3d] : {%*s} {%4d;%4d}\n", i, maxLN, r.name, r.x, r.y)
-		}
-
-		for i, link := range links {
-			n1, n2 := rooms[link.v1].name, rooms[link.v2].name
-			fmt.Printf("link[%3d] : {%*s}-{%*s}\n", i, maxLN, n1, maxLN, n2)
-		}
-
-		w.Header().Set("Content-Disposition", "attachment; filename=\"rawGraph.json\"")
-		w.Header().Set("Content-Type", "text/plain")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("good"))
-		return
-	}
-
-	for k, v := range resp.Header {
-		for _, vv := range v {
-			w.Header().Add(k, vv)
-		}
-	}
-	w.WriteHeader(http.StatusOK)
-	w.Write(body)
+	return bytes.Replace(newBody, old, newCode, 1)
 }
 
 //--------------------------------------------------------------------------------------|
