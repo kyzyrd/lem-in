@@ -122,8 +122,8 @@ GraphRedactor.prototype.SaveFile = function() {
 
     const edges = this.edges.map(e => {
 		tmpEdges = e.ToJSON(this.vertices)
-        const from = tmpEdges.vertex1;
-        const to = tmpEdges.vertex2;
+        const from = vertices[tmpEdges.vertex1].name;
+        const to = vertices[tmpEdges.vertex2].name;
         return ` + "`${from}-${to}`" + `;
     });
 
