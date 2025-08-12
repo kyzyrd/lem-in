@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"log"
@@ -44,20 +45,59 @@ func proxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to read response body", http.StatusInternalServerError)
 		return
 	}
-	body = replaceSaveFile(body)
+
+	isGzip := strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip")
+	if isGzip {
+		body, err = modifyGzipBody(body)
+		if err != nil {
+			http.Error(w, "failed to modify gzip body", http.StatusInternalServerError)
+			return
+		}
+	} else {
+		body = replaceSaveFile(body) // если без сжатия
+	}
 
 	for k, v := range resp.Header {
-		if strings.ToLower(k) == "content-length" {
+		if strings.EqualFold(k, "Content-Length") {
 			w.Header().Set("Content-Length", fmt.Sprint(len(body)))
-			continue
-		}
-		for _, vv := range v {
-			w.Header().Add(k, vv)
+		} else {
+			for _, vv := range v {
+				w.Header().Add(k, vv)
+			}
 		}
 	}
 
 	w.WriteHeader(resp.StatusCode)
 	w.Write(body)
+}
+
+//--------------------------------------------------------------------------------------|
+
+func modifyGzipBody(gzipData []byte) ([]byte, error) {
+	// Разархивируем
+	gzReader, err := gzip.NewReader(bytes.NewReader(gzipData))
+	if err != nil {
+		return nil, err
+	}
+	decompressed, err := io.ReadAll(gzReader)
+	gzReader.Close()
+	if err != nil {
+		return nil, err
+	}
+
+	// Вносим корректировки
+	modified := replaceSaveFile(decompressed)
+
+	// Повторно сжимаем
+	var buf bytes.Buffer
+	gzWriter := gzip.NewWriter(&buf)
+	if _, err := gzWriter.Write(modified); err != nil {
+		gzWriter.Close()
+		return nil, err
+	}
+	gzWriter.Close()
+
+	return buf.Bytes(), nil
 }
 
 //--------------------------------------------------------------------------------------|
@@ -77,17 +117,18 @@ func replaceSaveFile(body []byte) []byte {
 
 	newCode := []byte(`// lignigno
 GraphRedactor.prototype.SaveFile = function() {
-    const vertices = this.vertices;
-    const linesLignigno = vertices.map(v => ` + "${v.name} ${v.x} ${v.y}" + `);
+    const vertices = this.vertices.ToJSON();
+    const lines = vertices.map(v => ` + "`${v.name} ${v.x} ${v.y}`" + `);
 
     const edges = this.edges.map(e => {
-        const from = vertices[e.vertex1].name;
-        const to = vertices[e.vertex2].name;
-        return ` + "${from}-${to}" + `;
+		tmpEdges = e.ToJSON(this.vertices)
+        const from = tmpEdges.vertex1;
+        const to = tmpEdges.vertex2;
+        return ` + "`${from}-${to}`" + `;
     });
 
-    const content = [...linesLignigno, '', ...edges].join('\n');
-    this.SaveObject(new Blob([content], { type: 'text/plain' }), "graph.json");
+    const content = [...lines, '', ...edges].join('\n');
+    this.SaveObject(new Blob([content], { type: 'text/plain' }), "graph.txt");
 }`)
 
 	newBody := bytes.Replace(body, old, newCode, 1)
@@ -95,7 +136,7 @@ GraphRedactor.prototype.SaveFile = function() {
 		return append(body, []byte("\n\033[38;2;255;0;128m<!-- Unicorn!!! -->\033[m\n")...)
 	}
 
-	return bytes.Replace(newBody, old, newCode, 1)
+	return bytes.Replace(newBody, old, old, 1)
 }
 
 //--------------------------------------------------------------------------------------|
