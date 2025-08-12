@@ -2,10 +2,9 @@ package main
 
 import (
 	"fmt"
+	"lem-in/internal/lemin"
 	"log"
 	"os"
-
-	"lem-in/internal/lemin"
 )
 
 func main() {

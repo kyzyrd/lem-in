@@ -5,7 +5,7 @@ package lemin
 func trySolve(cln colony) ([]string, error) {
 	var solution []string
 
-	res := findAllPathsBFS(cln.start, cln.end)
+	// res := findAllPathsBFS(cln.start, cln.end)
 	// "has solution": false,
 	// "find all paths": false,
 	// "shedule" : false

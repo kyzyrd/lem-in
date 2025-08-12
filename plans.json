@@ -27,7 +27,7 @@
             "parse file": {
                 "get rawColony from colonyText": true,
                 "validate rawColony": true,
-                "get colony from rawColony": false
+                "get colony from rawColony": true
             },
             "try solve": {
                 "has solution": false,

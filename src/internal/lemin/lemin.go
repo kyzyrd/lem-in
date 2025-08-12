@@ -8,7 +8,7 @@ type node struct {
 	neighbores []*node
 }
 
-type RawColony struct {
+type rawColony struct {
 	numLems int
 	rooms   []string
 	start   *string
@@ -18,7 +18,7 @@ type RawColony struct {
 
 type colony struct {
 	numLems int
-	rooms   node
+	rooms   map[string]*node
 	start   *node
 	end     *node
 }

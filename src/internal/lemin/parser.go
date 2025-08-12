@@ -2,6 +2,7 @@ package lemin
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -21,49 +22,100 @@ func parseInput(input string) (colony, error) {
 		return cln, err
 	}
 
+	cln, err = getColony(rawCln)
+	if err != nil {
+		return cln, err
+	}
+
+	yellow, green, unset := "\033[1;38;2;255;255;m",
+		"\033[1;38;2;;255;m", "\033[m"
+
+	fmt.Printf("numLems %s%d%s\n\n", green, cln.numLems, unset)
+	for name, room := range cln.rooms {
+		name = yellow + name + unset
+		xStr := fmt.Sprintf("%s%d%s", green, room.x, unset)
+		yStr := fmt.Sprintf("%s%d%s", green, room.y, unset)
+		fmt.Printf("%s {%s;%s}:\n", name, xStr, yStr)
+		for _, neighbore := range room.neighbores {
+			name = yellow + neighbore.name + unset
+			xStr = fmt.Sprintf("%s%d%s", green, neighbore.x, unset)
+			yStr = fmt.Sprintf("%s%d%s", green, neighbore.y, unset)
+			fmt.Printf("  |--> %s {%s;%s}\n", name, xStr, yStr)
+		}
+	}
+	fmt.Printf("\nstart %s%s%s\n", yellow, cln.start.name, unset)
+	fmt.Printf("end %s%s%s\n", yellow, cln.end.name, unset)
+
+	fmt.Println(unset)
+	fmt.Println()
+	fmt.Println()
+
 	return cln, nil
 }
 
 //--------------------------------------------------------------------------------------|
 
-func getRawColony(input string) (RawColony, error) {
-	rawCln := RawColony{}
+func getRawColony(input string) (rawColony, error) {
+	rawCln := rawColony{}
 
-	numLemsPtrn := regexp.MustCompile(`^\s*\d+\s*$`)
-	roomPtrn := regexp.MustCompile(`^\s*(\d+|\w+)\s+\d+\s+\d+\s*$`)
-	startPtrn := regexp.MustCompile(`^\s*##\s*start\s*$`)
-	endPtrn := regexp.MustCompile(`^\s*##\s*end\s*$`)
-	linkPtrn := regexp.MustCompile(`^\s*(\d+|\w+)\s*-\s*(\d+|\w+)\s*$`)
+	ruleRegex := strings.Join([]string{
+		`^[ \t]*(\d+)[ \t]*$`, // number of lemmings
+		`^[ \t]*([a-zA-KM-Z0-9_]+)[ \t]+(-?\d{1,9})[ \t]+(-?\d{1,9})[ \t]*$`, // room definition
+		`^[ \t]*(##[ \t]*start)[ \t]*$`,                                      // start marker
+		`^[ \t]*(##[ \t]*end)[ \t]*$`,                                        // end marker
+		`^[ \t]*([a-zA-KM-Z0-9_]+[ \t]*-[ \t]*[a-zA-KM-Z0-9_]+)[ \t]*$`,      // link definition
+	}, "|")
 
-	// full regexp ^\s*\d+\s*$|^\s*(\d+|\w+)\s+\d+\s+\d+\s*$|^\s*##\s*start\s*$|^\s*##\s*end\s*$|^\s*(\d+|\w+)\s*-\s*(\d+|\w+)\s*$|^\s*#.*$
+	re := regexp.MustCompile(ruleRegex)
 
 	lines := strings.Split(input, "\n")
+	expectStart := false
+	expectEnd := false
 
-	for i := 0; i < len(lines); i++ {
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" ||
+			(strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "##")) {
+			continue
+		}
+
+		finding := re.FindAllStringSubmatch(line, -1)
+		if len(finding) == 0 {
+			continue
+		}
+
+		match := finding[0]
+
 		switch {
-		case numLemsPtrn.MatchString(lines[i]):
-			if n, err := strconv.Atoi(strings.TrimSpace(lines[i])); err == nil {
-				rawCln.numLems = n
+		case match[1] != "":
+			n, err := strconv.Atoi(match[1])
+			if err != nil {
+				return rawCln, fmt.Errorf("invalid number of lemmings: %v", err)
+			}
+			rawCln.numLems = n
+
+		case match[2] != "" && match[3] != "" && match[4] != "":
+			room := fmt.Sprintf("%s %s %s", match[2], match[3], match[4])
+			rawCln.rooms = append(rawCln.rooms, room)
+
+			if expectStart {
+				rawCln.start = new(string)
+				*rawCln.start = match[2]
+				expectStart = false
+			}
+			if expectEnd {
+				rawCln.end = new(string)
+				*rawCln.end = match[2]
+				expectEnd = false
 			}
 
-		case startPtrn.MatchString(lines[i]):
-			if i+1 < len(lines) && roomPtrn.MatchString(lines[i+1]) {
-				rawCln.rooms = append(rawCln.rooms, lines[i+1])
-				rawCln.start = &rawCln.rooms[len(rawCln.rooms)-1]
-				i++
-			}
-		case endPtrn.MatchString(lines[i]):
-			if i+1 < len(lines) && roomPtrn.MatchString(lines[i+1]) {
-				rawCln.rooms = append(rawCln.rooms, lines[i+1])
-				rawCln.end = &rawCln.rooms[len(rawCln.rooms)-1]
-				i++
-			}
+		case match[5] != "":
+			expectStart = true
 
-		case roomPtrn.MatchString(lines[i]):
-			rawCln.rooms = append(rawCln.rooms, lines[i])
+		case match[6] != "":
+			expectEnd = true
 
-		case linkPtrn.MatchString(lines[i]):
-			rawCln.links = append(rawCln.links, lines[i])
+		case match[7] != "":
+			rawCln.links = append(rawCln.links, match[7])
 		}
 	}
 
@@ -72,9 +124,60 @@ func getRawColony(input string) (RawColony, error) {
 
 //--------------------------------------------------------------------------------------|
 
-func notValid(rawCln RawColony) error {
+func getColony(rawCln rawColony) (colony, error) {
+	cln := colony{
+		numLems: rawCln.numLems,
+		rooms:   make(map[string]*node),
+	}
+
+	for _, r := range rawCln.rooms {
+		parts := strings.Fields(r)
+		if len(parts) != 3 {
+			return cln, fmt.Errorf("invalid room format: %s", r)
+		}
+		name := parts[0]
+		x, err1 := strconv.Atoi(parts[1])
+		y, err2 := strconv.Atoi(parts[2])
+		if err1 != nil || err2 != nil {
+			return cln, fmt.Errorf("invalid coordinates for room: %s", r)
+		}
+		cln.rooms[name] = &node{name: name, x: x, y: y}
+	}
+
+	for _, l := range rawCln.links {
+		parts := strings.Split(l, "-")
+		if len(parts) != 2 {
+			return cln, fmt.Errorf("invalid link format: %s", l)
+		}
+		a, b := cln.rooms[parts[0]], cln.rooms[parts[1]]
+		if a == nil || b == nil {
+			return cln, fmt.Errorf("link refers to unknown room: %s", l)
+		}
+		a.neighbores = append(a.neighbores, b)
+		b.neighbores = append(b.neighbores, a)
+	}
+
+	if rawCln.start != nil {
+		cln.start = cln.rooms[*rawCln.start]
+	}
+	if rawCln.end != nil {
+		cln.end = cln.rooms[*rawCln.end]
+	}
+
+	return cln, nil
+}
+
+//--------------------------------------------------------------------------------------|
+
+func notValid(rawCln rawColony) error {
 	if rawCln.numLems < 1 {
 		return errors.New("ERROR: invalid data format, invalid number of Ants")
+	}
+	if len(rawCln.rooms) < 1 {
+		return errors.New("ERROR: invalid data format, invalid number of Rooms")
+	}
+	if len(rawCln.links) < 1 {
+		return errors.New("ERROR: invalid data format, invalid number of Links")
 	}
 	if rawCln.start == nil {
 		return errors.New("ERROR: invalid data format, no start room found")
@@ -82,12 +185,6 @@ func notValid(rawCln RawColony) error {
 	if rawCln.end == nil {
 		return errors.New("ERROR: invalid data format, no end room found")
 	}
-
-	// fmt.Printf("numLems: %d\n", rawCln.numLems)
-	// fmt.Printf("rooms: %v\n", rawCln.rooms)
-	// fmt.Printf("start: %v\n", *rawCln.start)
-	// fmt.Printf("end: %v\n", *rawCln.end)
-	// fmt.Printf("links: %v\n", rawCln.links)
 
 	return nil
 }
