@@ -2,9 +2,21 @@ package lemin
 
 //--------------------------------------------------------------------------------------|
 
+type nodeMark = int
+
+const (
+	MARK_PIT_STOP = nodeMark(iota)
+	MARK_HIGWAY
+	MARK_CROSSROAD
+	MARK_TERMINAL
+	MARK_SE
+)
+
 type node struct {
 	name       string
 	x, y       int
+	mark       nodeMark
+	endStps    map[*node]int
 	neighbores []*node
 }
 
