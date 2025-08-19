@@ -12,6 +12,13 @@ const (
 	MARK_SE
 )
 
+type lemState struct {
+	id   int
+	path []*node
+	pos  int
+	last *node
+}
+
 type node struct {
 	name       string
 	x, y       int

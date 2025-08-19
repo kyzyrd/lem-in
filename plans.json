@@ -30,11 +30,11 @@
                 "get colony from rawColony": true
             },
             "try solve": {
-                "has solution": false,
-                "find all paths": false,
-                "shedule" : false
+                "has solution": true,
+                "find all paths": true,
+                "shedule" : true
             }
         },
-        "вывести ответ": false
+        "вывести ответ": true
     }
 }
