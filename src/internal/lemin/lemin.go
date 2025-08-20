@@ -13,7 +13,6 @@ const (
 )
 
 type AntID int
-
 type Path []*node
 
 type lemState struct {

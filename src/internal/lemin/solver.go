@@ -12,6 +12,8 @@ import (
 
 const debugPrintMarks = true
 
+//--------------------------------------------------------------------------------------|
+
 func Solve(input string) ([]string, error) {
 	cln, err := parseInput(input)
 	if err != nil {
@@ -45,7 +47,7 @@ func trySolve(cln colony) ([]string, error) {
 		return nil, errors.New("no suitable path set chosen")
 	}
 
-	antsPerPath := assignAntsToPaths(bestPaths, cln.numLems)
+	antsPerPath := putAnts2Paths(bestPaths, cln.numLems)
 
 	solution := schedule(bestPaths, antsPerPath)
 	return solution, nil
@@ -91,6 +93,8 @@ func markNodes(rooms map[string]*node, start, end *node) {
 	}
 }
 
+//--------------------------------------------------------------------------------------|
+
 func containsNode(list []*node, target *node) bool {
 	for _, n := range list {
 		if n == target {
@@ -133,27 +137,27 @@ func bfsWaysBack(start, end *node) (map[*node]*node, bool) {
 //--------------------------------------------------------------------------------------|
 
 func calcEndSteps(cln *colony) {
-	for _, n := range cln.rooms {
-		n.endStps = make(map[*node]int)
+	for _, nd := range cln.rooms {
+		nd.endStps = make(map[*node]int)
 	}
 
 	queue := []*node{cln.end}
-	dist := map[*node]int{cln.end: 0}
+	distance := map[*node]int{cln.end: 0}
 
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
 
 		for _, neighbor := range current.neighbores {
-			if _, ok := dist[neighbor]; !ok {
-				dist[neighbor] = dist[current] + 1
+			if _, ok := distance[neighbor]; !ok {
+				distance[neighbor] = distance[current] + 1
 				queue = append(queue, neighbor)
 			}
 		}
 	}
 
-	for n, d := range dist {
-		n.endStps[cln.end] = d
+	for nd, dist := range distance {
+		nd.endStps[cln.end] = dist
 	}
 }
 
@@ -165,14 +169,14 @@ func getAllPaths(cln *colony) []Path {
 
 	visited := make(map[*node]bool)
 
-	var dfs func(current *node, acc Path)
-	dfs = func(current *node, acc Path) {
+	var dfs func(current *node, accumulator Path)
+	dfs = func(current *node, accumulator Path) {
 		visited[current] = true
-		acc = append(acc, current)
+		accumulator = append(accumulator, current)
 
 		if current == end {
-			cp := make(Path, len(acc))
-			copy(cp, acc)
+			cp := make(Path, len(accumulator))
+			copy(cp, accumulator)
 			paths = append(paths, cp)
 			visited[current] = false
 			return
@@ -186,7 +190,7 @@ func getAllPaths(cln *colony) []Path {
 				neighbor.mark == MARK_TERMINAL ||
 				neighbor.mark == MARK_HIGWAY ||
 				neighbor.mark == MARK_CROSSROAD {
-				dfs(neighbor, acc)
+				dfs(neighbor, accumulator)
 			}
 		}
 
@@ -233,11 +237,11 @@ func choosePaths(paths []Path, numAnts int, cln *colony) []Path {
 
 //--------------------------------------------------------------------------------------|
 
-func assignAntsToPaths(paths []Path, numAnts int) []int {
-	n := len(paths)
-	antsPerPath := make([]int, n)
+func putAnts2Paths(paths []Path, numAnts int) []int {
+	num := len(paths)
+	antsPerPath := make([]int, num)
 
-	if n == 1 {
+	if num == 1 {
 		antsPerPath[0] = numAnts
 		return antsPerPath
 	}
@@ -247,7 +251,7 @@ func assignAntsToPaths(paths []Path, numAnts int) []int {
 	antsPerPath[0] = 1
 	remaining--
 
-	pathLen := make([]int, n)
+	pathLen := make([]int, num)
 	for i, p := range paths {
 		pathLen[i] = len(p) - 1
 	}
@@ -255,7 +259,7 @@ func assignAntsToPaths(paths []Path, numAnts int) []int {
 	for remaining > 0 {
 		minIdx := 0
 		minVal := pathLen[0] + antsPerPath[0]
-		for i := 1; i < n; i++ {
+		for i := 1; i < num; i++ {
 			val := pathLen[i] + antsPerPath[i]
 			if val < minVal {
 				minIdx = i
@@ -274,11 +278,11 @@ func assignAntsToPaths(paths []Path, numAnts int) []int {
 func estimateParallel(paths []Path, numAnts int) int {
 	load := make([]int, len(paths))
 	pathLen := make([]int, len(paths))
-	for i, p := range paths {
-		pathLen[i] = len(p) - 1
+	for i, path := range paths {
+		pathLen[i] = len(path) - 1
 	}
 
-	for a := 0; a < numAnts; a++ {
+	for ants := 0; ants < numAnts; ants++ {
 		minIdx := 0
 		minVal := pathLen[0] + load[0]
 		for i := 1; i < len(paths); i++ {
@@ -293,9 +297,9 @@ func estimateParallel(paths []Path, numAnts int) int {
 
 	maxSteps := 0
 	for i := range paths {
-		s := pathLen[i] + (load[i] - 1)
-		if s > maxSteps {
-			maxSteps = s
+		steps := pathLen[i] + (load[i] - 1)
+		if steps > maxSteps {
+			maxSteps = steps
 		}
 	}
 	return maxSteps
@@ -306,8 +310,8 @@ func estimateParallel(paths []Path, numAnts int) int {
 func schedule(paths []Path, antsPerPath []int) []string {
 	queues := initQueues(paths, antsPerPath)
 	totalAnts := 0
-	for _, c := range antsPerPath {
-		totalAnts += c
+	for _, antsOnPath := range antsPerPath {
+		totalAnts += antsOnPath
 	}
 
 	var result []string
@@ -325,13 +329,15 @@ func schedule(paths []Path, antsPerPath []int) []string {
 	return result
 }
 
+//--------------------------------------------------------------------------------------|
+
 func initQueues(paths []Path, antsPerPath []int) [][]*lemState {
 	nextID := AntID(1)
 	numPaths := len(paths)
 	queues := make([][]*lemState, numPaths)
 
-	for i, count := range antsPerPath {
-		for j := 0; j < count; j++ {
+	for i, antsOnPath := range antsPerPath {
+		for j := 0; j < antsOnPath; j++ {
 			queues[i] = append(queues[i], &lemState{
 				id:   nextID,
 				path: paths[i],
@@ -344,6 +350,8 @@ func initQueues(paths []Path, antsPerPath []int) [][]*lemState {
 
 	return queues
 }
+
+//--------------------------------------------------------------------------------------|
 
 func tickMove(paths []Path, queues [][]*lemState) (moves []string, finished int) {
 	numPaths := len(paths)
@@ -391,15 +399,17 @@ func tickMove(paths []Path, queues [][]*lemState) (moves []string, finished int)
 	return moves, 0
 }
 
+//--------------------------------------------------------------------------------------|
+
 func formatMoves(moves []string) string {
-	var b strings.Builder
-	for i, m := range moves {
+	var build strings.Builder
+	for i, move := range moves {
 		if i > 0 {
-			b.WriteByte(' ')
+			build.WriteByte(' ')
 		}
-		b.WriteString(m)
+		build.WriteString(move)
 	}
-	return b.String()
+	return build.String()
 }
 
 //--------------------------------------------------------------------------------------|

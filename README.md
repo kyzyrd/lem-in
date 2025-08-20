@@ -10,7 +10,7 @@ A Go implementation of the **Lem-in** problem: guiding ants from a start room to
 - Classifies rooms (start, end, terminal, crossroads, etc.).
 - Uses **BFS** for connectivity checks and **DFS** for path discovery.
 - Selects and balances optimal paths to minimize total steps.
-- Simulates ant movements step by step, avoiding collisions.
+- Schedules ant movements step by step, avoiding collisions.
 - Provides ANSI-colored debug output.
 
 ---
@@ -100,4 +100,7 @@ L1-end L2-end L3-end
 ## Notes
 - Ensures input validity (unique rooms, valid coordinates, connected graph).  
 - Optimizes for **parallel ant movement** to reduce total steps.  
-- Clear separation of parsing, graph construction, solving, and scheduling logic.  
+
+## Authors
+- afomin
+- dkyzyr

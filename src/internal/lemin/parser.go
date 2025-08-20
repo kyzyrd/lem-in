@@ -26,27 +26,7 @@ func parseInput(input string) (colony, error) {
 	if err != nil {
 		return cln, err
 	}
-
-	yellow, green, unset := "\033[1;38;2;255;255;m",
-		"\033[1;38;2;;255;m", "\033[m"
-
-	fmt.Printf("numLems %s%d%s\n\n", green, cln.numLems, unset)
-	for name, room := range cln.rooms {
-		name = yellow + name + unset
-		xStr := fmt.Sprintf("%s%d%s", green, room.x, unset)
-		yStr := fmt.Sprintf("%s%d%s", green, room.y, unset)
-		fmt.Printf("%s {%s;%s}:\n", name, xStr, yStr)
-		for _, neighbore := range room.neighbores {
-			name = yellow + neighbore.name + unset
-			xStr = fmt.Sprintf("%s%d%s", green, neighbore.x, unset)
-			yStr = fmt.Sprintf("%s%d%s", green, neighbore.y, unset)
-			fmt.Printf("  |--> %s {%s;%s}\n", name, xStr, yStr)
-		}
-	}
-	fmt.Printf("\nstart %s%s%s\n", yellow, cln.start.name, unset)
-	fmt.Printf("end %s%s%s\n", yellow, cln.end.name, unset)
-
-	fmt.Println(unset)
+	printColony(cln)
 
 	return cln, nil
 }
@@ -185,4 +165,29 @@ func notValid(rawCln rawColony) error {
 	}
 
 	return nil
+}
+
+//--------------------------------------------------------------------------------------|
+
+func printColony(cln colony) {
+	yellow, green, unset := "\033[1;38;2;255;255;m",
+		"\033[1;38;2;;255;m", "\033[m"
+
+	fmt.Printf("numLems %s%d%s\n\n", green, cln.numLems, unset)
+	for name, room := range cln.rooms {
+		name = yellow + name + unset
+		xStr := fmt.Sprintf("%s%d%s", green, room.x, unset)
+		yStr := fmt.Sprintf("%s%d%s", green, room.y, unset)
+		fmt.Printf("%s {%s;%s}:\n", name, xStr, yStr)
+		for _, neighbore := range room.neighbores {
+			name = yellow + neighbore.name + unset
+			xStr = fmt.Sprintf("%s%d%s", green, neighbore.x, unset)
+			yStr = fmt.Sprintf("%s%d%s", green, neighbore.y, unset)
+			fmt.Printf("  |--> %s {%s;%s}\n", name, xStr, yStr)
+		}
+	}
+	fmt.Printf("\nstart %s%s%s\n", yellow, cln.start.name, unset)
+	fmt.Printf("end %s%s%s\n", yellow, cln.end.name, unset)
+
+	fmt.Println(unset)
 }
