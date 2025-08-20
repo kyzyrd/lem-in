@@ -7,6 +7,8 @@ import (
 	"os"
 )
 
+//--------------------------------------------------------------------------------------|
+
 func main() {
 	fileName := os.Args[1]
 
@@ -20,15 +22,14 @@ func main() {
 		log.Fatal(err.Error())
 	}
 
-	// выводим результат (входящие данные + решение)
-	// только если err == nil
-
 	fmt.Println(string(input))
 	PrintSepLine(6)
 	for _, line := range solution {
 		fmt.Println(string(line))
 	}
 }
+
+//--------------------------------------------------------------------------------------|
 
 func PrintSepLine(pow int) {
 	sepLine := "="

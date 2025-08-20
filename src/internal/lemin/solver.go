@@ -1,8 +1,8 @@
 package lemin
 
 import (
+	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -10,9 +10,50 @@ import (
 
 //--------------------------------------------------------------------------------------|
 
+const debugPrintMarks = true
+
+func Solve(input string) ([]string, error) {
+	cln, err := parseInput(input)
+	if err != nil {
+		return nil, err
+	}
+	return trySolve(cln)
+}
+
+//--------------------------------------------------------------------------------------|
+
 func trySolve(cln colony) ([]string, error) {
 	markNodes(cln.rooms, cln.start, cln.end)
 
+	if debugPrintMarks {
+		printNodeMarks(cln)
+	}
+
+	if _, ok := bfsWaysBack(cln.start, cln.end); !ok {
+		return nil, errors.New("no solution exists: end is unreachable from start")
+	}
+
+	calcEndSteps(&cln)
+
+	paths := getAllPaths(&cln)
+	if len(paths) == 0 {
+		return nil, errors.New("no terminal paths found")
+	}
+
+	bestPaths := choosePaths(paths, cln.numLems, &cln)
+	if len(bestPaths) == 0 {
+		return nil, errors.New("no suitable path set chosen")
+	}
+
+	antsPerPath := assignAntsToPaths(bestPaths, cln.numLems)
+
+	solution := schedule(bestPaths, antsPerPath)
+	return solution, nil
+}
+
+//--------------------------------------------------------------------------------------|
+
+func printNodeMarks(cln colony) {
 	marks := []string{
 		"\033[1;38;2;255;255;255;48;2;;;mMARK_PIT_STOP\033[m",
 		"\033[1;38;2;;;;48;2;255;255;255mMARK_HIGWAY\033[m",
@@ -23,24 +64,7 @@ func trySolve(cln colony) ([]string, error) {
 	for _, room := range cln.rooms {
 		fmt.Printf("room[%10s] mark %s\n", room.name, marks[room.mark])
 	}
-
-	if findBFS(cln.start, cln.end) == nil {
-		return nil, fmt.Errorf("no solution exists")
-	}
-
-	calcEndSteps(&cln)
-
-	paths := getAllPaths(&cln)
-	if len(paths) == 0 {
-		return nil, fmt.Errorf("no terminal paths found")
-	}
-
-	bestPaths := choosePaths(paths, cln.numLems, &cln)
-
-	lemsPerPath := assignLems2Paths(bestPaths, cln.numLems)
-
-	solution := schedule(bestPaths, lemsPerPath)
-	return solution, nil
+	fmt.Println()
 }
 
 //--------------------------------------------------------------------------------------|
@@ -50,12 +74,13 @@ func markNodes(rooms map[string]*node, start, end *node) {
 		switch {
 		case room == start || room == end:
 			room.mark = MARK_SE
-		case slices.Contains(start.neighbores, room) || slices.Contains(end.neighbores, room):
+		case containsNode(room.neighbores, start) || containsNode(room.neighbores, end):
 			room.mark = MARK_TERMINAL
 		case len(room.neighbores) > 2:
 			room.mark = MARK_CROSSROAD
 		case len(room.neighbores) == 2:
-			if slices.Contains(room.neighbores[0].neighbores, room.neighbores[1]) {
+			a, b := room.neighbores[0], room.neighbores[1]
+			if containsNode(a.neighbores, b) {
 				room.mark = MARK_PIT_STOP
 			} else {
 				room.mark = MARK_HIGWAY
@@ -66,55 +91,43 @@ func markNodes(rooms map[string]*node, start, end *node) {
 	}
 }
 
-//--------------------------------------------------------------------------------------|
-
-func findBFS(start, end *node) []*node {
-	if start == nil || end == nil {
-		return nil
-	}
-
-	queue := []*node{start}
-	visited := map[*node]bool{start: true}
-	waysBack := make(map[*node]*node)
-
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-
-		if current == end {
-			return createPath(waysBack, start, end)
-		}
-
-		for _, ngbr := range current.neighbores {
-			if !visited[ngbr] {
-				visited[ngbr] = true
-				waysBack[ngbr] = current
-				queue = append(queue, ngbr)
-			}
+func containsNode(list []*node, target *node) bool {
+	for _, n := range list {
+		if n == target {
+			return true
 		}
 	}
-
-	return nil
+	return false
 }
 
 //--------------------------------------------------------------------------------------|
 
-func createPath(waysBack map[*node]*node, start, end *node) []*node {
+func bfsWaysBack(start, end *node) (map[*node]*node, bool) {
 	if start == nil || end == nil {
-		return nil
+		return nil, false
 	}
 
-	path := []*node{}
-	for current := end; current != start; current = waysBack[current] {
-		path = append(path, current)
-	}
-	path = append(path, start)
+	queue := []*node{start}
+	visited := map[*node]bool{start: true}
+	parent := make(map[*node]*node)
 
-	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
-		path[i], path[j] = path[j], path[i]
-	}
+	for len(queue) > 0 {
+		currentNode := queue[0]
+		queue = queue[1:]
 
-	return path
+		if currentNode == end {
+			return parent, true
+		}
+
+		for _, neighbor := range currentNode.neighbores {
+			if !visited[neighbor] {
+				visited[neighbor] = true
+				parent[neighbor] = currentNode
+				queue = append(queue, neighbor)
+			}
+		}
+	}
+	return parent, false
 }
 
 //--------------------------------------------------------------------------------------|
@@ -128,13 +141,13 @@ func calcEndSteps(cln *colony) {
 	dist := map[*node]int{cln.end: 0}
 
 	for len(queue) > 0 {
-		cur := queue[0]
+		current := queue[0]
 		queue = queue[1:]
 
-		for _, nb := range cur.neighbores {
-			if _, ok := dist[nb]; !ok {
-				dist[nb] = dist[cur] + 1
-				queue = append(queue, nb)
+		for _, neighbor := range current.neighbores {
+			if _, ok := dist[neighbor]; !ok {
+				dist[neighbor] = dist[current] + 1
+				queue = append(queue, neighbor)
 			}
 		}
 	}
@@ -146,44 +159,47 @@ func calcEndSteps(cln *colony) {
 
 //--------------------------------------------------------------------------------------|
 
-func getAllPaths(cln *colony) [][]*node {
+func getAllPaths(cln *colony) []Path {
 	start, end := cln.start, cln.end
-	var paths [][]*node
+	var paths []Path
 
-	var dfs func(cur *node, path []*node)
-	dfs = func(cur *node, path []*node) {
-		path = append(path, cur)
+	visited := make(map[*node]bool)
 
-		if cur == end {
-			paths = append(paths, slices.Clone(path))
+	var dfs func(current *node, acc Path)
+	dfs = func(current *node, acc Path) {
+		visited[current] = true
+		acc = append(acc, current)
+
+		if current == end {
+			cp := make(Path, len(acc))
+			copy(cp, acc)
+			paths = append(paths, cp)
+			visited[current] = false
 			return
 		}
 
-		for _, nb := range cur.neighbores {
-			if !containsNode(path, nb) && (nb.mark == MARK_TERMINAL || nb.mark == MARK_HIGWAY || nb.mark == MARK_CROSSROAD || nb == end) {
-				dfs(nb, path)
+		for _, neighbor := range current.neighbores {
+			if visited[neighbor] {
+				continue
+			}
+			if neighbor == end ||
+				neighbor.mark == MARK_TERMINAL ||
+				neighbor.mark == MARK_HIGWAY ||
+				neighbor.mark == MARK_CROSSROAD {
+				dfs(neighbor, acc)
 			}
 		}
+
+		visited[current] = false
 	}
 
-	dfs(start, []*node{})
+	dfs(start, Path{})
 	return paths
 }
 
 //--------------------------------------------------------------------------------------|
 
-func containsNode(path []*node, n *node) bool {
-	for _, node := range path {
-		if node == n {
-			return true
-		}
-	}
-	return false
-}
-
-//--------------------------------------------------------------------------------------|
-
-func choosePaths(paths [][]*node, numLems int, cln *colony) [][]*node {
+func choosePaths(paths []Path, numAnts int, cln *colony) []Path {
 	if len(paths) == 0 {
 		return nil
 	}
@@ -193,77 +209,76 @@ func choosePaths(paths [][]*node, numLems int, cln *colony) [][]*node {
 	})
 
 	shortest := paths[0]
-	shortestSteps := (len(shortest) - 1) + (numLems - 1)
+	shortestSteps := (len(shortest) - 1) + (numAnts - 1)
 
-	limit := endTermLimit(cln.end, paths)
+	limit := terminalCapacity(cln.end, paths)
 	if limit <= 1 {
 		return paths[:1]
 	}
 
-	var bestPaths [][]*node
-	bestPaths = [][]*node{shortest}
+	best := []Path{shortest}
 	minSteps := shortestSteps
 
 	for k := 2; k <= limit && k <= len(paths); k++ {
 		candidate := paths[:k]
-		steps := estimateParallel(candidate, numLems)
+		steps := estimateParallel(candidate, numAnts)
 		if steps < minSteps {
 			minSteps = steps
-			bestPaths = candidate
+			best = candidate
 		}
 	}
 
-	return bestPaths
+	return best
 }
 
 //--------------------------------------------------------------------------------------|
 
-func assignLems2Paths(paths [][]*node, numLems int) []int {
-	numPaths := len(paths)
-	lemsPerPath := make([]int, numPaths)
+func assignAntsToPaths(paths []Path, numAnts int) []int {
+	n := len(paths)
+	antsPerPath := make([]int, n)
 
-	if numPaths == 1 {
-		lemsPerPath[0] = numLems
-		return lemsPerPath
+	if n == 1 {
+		antsPerPath[0] = numAnts
+		return antsPerPath
 	}
 
-	remaining := numLems
+	remaining := numAnts
 
-	lemsPerPath[0] = 1
+	antsPerPath[0] = 1
 	remaining--
 
-	pathLen := make([]int, numPaths)
+	pathLen := make([]int, n)
 	for i, p := range paths {
 		pathLen[i] = len(p) - 1
 	}
 
 	for remaining > 0 {
 		minIdx := 0
-		minVal := pathLen[0] + lemsPerPath[0]
-		for i := 1; i < numPaths; i++ {
-			val := pathLen[i] + lemsPerPath[i]
+		minVal := pathLen[0] + antsPerPath[0]
+		for i := 1; i < n; i++ {
+			val := pathLen[i] + antsPerPath[i]
 			if val < minVal {
 				minIdx = i
 				minVal = val
 			}
 		}
-		lemsPerPath[minIdx]++
+		antsPerPath[minIdx]++
 		remaining--
 	}
 
-	return lemsPerPath
+	return antsPerPath
 }
 
 //--------------------------------------------------------------------------------------|
 
-func estimateParallel(paths [][]*node, numLems int) int {
+func estimateParallel(paths []Path, numAnts int) int {
 	load := make([]int, len(paths))
 	pathLen := make([]int, len(paths))
 	for i, p := range paths {
 		pathLen[i] = len(p) - 1
 	}
 
-	for lem := 0; lem < numLems; lem++ {
+	for a := 0; a < numAnts; a++ {
 		minIdx := 0
 		minVal := pathLen[0] + load[0]
 		for i := 1; i < len(paths); i++ {
@@ -288,84 +303,111 @@ func estimateParallel(paths [][]*node, numLems int) int {
 
 //--------------------------------------------------------------------------------------|
 
-func schedule(paths [][]*node, lemsPerPath []int) []string {
+func schedule(paths []Path, antsPerPath []int) []string {
+	queues := initQueues(paths, antsPerPath)
+	totalAnts := 0
+	for _, c := range antsPerPath {
+		totalAnts += c
+	}
+
 	var result []string
-	nextID := 1
-	numPaths := len(paths)
-	pathQueues := make([][]*lemState, numPaths)
-
-	for i, count := range lemsPerPath {
-		for j := 0; j < count; j++ {
-			lem := &lemState{
-				id:   nextID,
-				path: paths[i],
-				pos:  1,
-				last: paths[i][0],
-			}
-			pathQueues[i] = append(pathQueues[i], lem)
-			nextID++
-		}
-	}
-
-	totalLems := 0
-	for _, c := range lemsPerPath {
-		totalLems += c
-	}
-
 	finished := 0
-	for finished < totalLems {
-		moves := []string{}
-		occupied := map[*node]*lemState{}
 
-		for i := 0; i < numPaths; i++ {
-			var newQueue []*lemState
-			for _, lem := range pathQueues[i] {
-				if lem.pos >= len(lem.path) {
-					newQueue = append(newQueue, lem)
-					continue
-				}
-
-				nextRoom := lem.path[lem.pos]
-
-				if nextRoom != lem.path[0] && nextRoom != lem.path[len(lem.path)-1] {
-					if occupied[nextRoom] != nil {
-						newQueue = append(newQueue, lem)
-						continue
-					}
-				}
-
-				moves = append(moves, "L"+strconv.Itoa(lem.id)+"-"+nextRoom.name)
-				occupied[nextRoom] = lem
-				lem.last = nextRoom
-				lem.pos++
-				newQueue = append(newQueue, lem)
-			}
-			pathQueues[i] = newQueue
-		}
-
-		finished = 0
-		for i := 0; i < numPaths; i++ {
-			for _, lem := range pathQueues[i] {
-				if lem.pos >= len(lem.path) {
-					finished++
-				}
-			}
-		}
+	for finished < totalAnts {
+		moves, finishedNow := tickMove(paths, queues)
+		finished = finishedNow
 
 		if len(moves) > 0 {
-			result = append(result, strings.Join(moves, " "))
+			result = append(result, formatMoves(moves))
 		}
 	}
 
 	return result
 }
 
+func initQueues(paths []Path, antsPerPath []int) [][]*lemState {
+	nextID := AntID(1)
+	numPaths := len(paths)
+	queues := make([][]*lemState, numPaths)
+
+	for i, count := range antsPerPath {
+		for j := 0; j < count; j++ {
+			queues[i] = append(queues[i], &lemState{
+				id:   nextID,
+				path: paths[i],
+				pos:  1,
+				last: paths[i][0],
+			})
+			nextID++
+		}
+	}
+
+	return queues
+}
+
+func tickMove(paths []Path, queues [][]*lemState) (moves []string, finished int) {
+	numPaths := len(paths)
+	occupied := make(map[*node]*lemState)
+
+	defer func() {
+		finished = 0
+		for i := 0; i < numPaths; i++ {
+			for _, ant := range queues[i] {
+				if ant.pos >= len(ant.path) {
+					finished++
+				}
+			}
+		}
+	}()
+
+	for i := 0; i < numPaths; i++ {
+		var newQueue []*lemState
+
+		for _, ant := range queues[i] {
+			if ant.pos >= len(ant.path) {
+				newQueue = append(newQueue, ant)
+				continue
+			}
+
+			nextRoom := ant.path[ant.pos]
+
+			if nextRoom != ant.path[0] && nextRoom != ant.path[len(ant.path)-1] {
+				if _, busy := occupied[nextRoom]; busy {
+					newQueue = append(newQueue, ant)
+					continue
+				}
+			}
+
+			moves = append(moves, "L"+strconv.Itoa(int(ant.id))+"-"+nextRoom.name)
+			occupied[nextRoom] = ant
+			ant.last = nextRoom
+			ant.pos++
+			newQueue = append(newQueue, ant)
+		}
+
+		queues[i] = newQueue
+	}
+
+	return moves, 0
+}
+
+func formatMoves(moves []string) string {
+	var b strings.Builder
+	for i, m := range moves {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(m)
+	}
+	return b.String()
+}
+
 //--------------------------------------------------------------------------------------|
 
-func endTermLimit(end *node, paths [][]*node) int {
+func terminalCapacity(end *node, paths []Path) int {
 	count := 0
-	for _, nb := range end.neighbores {
-		if nb.mark == MARK_TERMINAL {
+	for _, neighbor := range end.neighbores {
+		if neighbor.mark == MARK_TERMINAL {
 			count++
 		}
 	}

@@ -47,8 +47,6 @@ func parseInput(input string) (colony, error) {
 	fmt.Printf("end %s%s%s\n", yellow, cln.end.name, unset)
 
 	fmt.Println(unset)
-	fmt.Println()
-	fmt.Println()
 
 	return cln, nil
 }
@@ -59,11 +57,11 @@ func getRawColony(input string) (rawColony, error) {
 	rawCln := rawColony{}
 
 	ruleRegex := strings.Join([]string{
-		`^[ \t]*(\d+)[ \t]*$`, // number of lemmings
-		`^[ \t]*([a-zA-KM-Z0-9_]+)[ \t]+(-?\d{1,9})[ \t]+(-?\d{1,9})[ \t]*$`, // room definition
-		`^[ \t]*(##[ \t]*start)[ \t]*$`,                                      // start marker
-		`^[ \t]*(##[ \t]*end)[ \t]*$`,                                        // end marker
-		`^[ \t]*([a-zA-KM-Z0-9_]+[ \t]*-[ \t]*[a-zA-KM-Z0-9_]+)[ \t]*$`,      // link definition
+		`^[ \t]*(\d+)[ \t]*$`, // number of ants
+		`^[ \t]*([a-zA-KM-Z0-9_]+)[ \t]+(-?\d{1,9})[ \t]+(-?\d{1,9})[ \t]*$`, // room
+		`^[ \t]*(##[ \t]*start)[ \t]*$`,                                      // start
+		`^[ \t]*(##[ \t]*end)[ \t]*$`,                                        // end
+		`^[ \t]*([a-zA-KM-Z0-9_]+[ \t]*-[ \t]*[a-zA-KM-Z0-9_]+)[ \t]*$`,      // link
 	}, "|")
 
 	re := regexp.MustCompile(ruleRegex)
@@ -89,7 +87,7 @@ func getRawColony(input string) (rawColony, error) {
 		case match[1] != "":
 			n, err := strconv.Atoi(match[1])
 			if err != nil {
-				return rawCln, fmt.Errorf("invalid number of lemmings: %v", err)
+				return rawCln, fmt.Errorf("invalid number of ants: %v", err)
 			}
 			rawCln.numLems = n
 

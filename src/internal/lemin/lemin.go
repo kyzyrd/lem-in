@@ -2,19 +2,23 @@ package lemin
 
 //--------------------------------------------------------------------------------------|
 
-type nodeMark = int
+type nodeMark int
 
 const (
-	MARK_PIT_STOP = nodeMark(iota)
+	MARK_PIT_STOP nodeMark = iota
 	MARK_HIGWAY
 	MARK_CROSSROAD
 	MARK_TERMINAL
 	MARK_SE
 )
 
+type AntID int
+
+type Path []*node
+
 type lemState struct {
-	id   int
-	path []*node
+	id   AntID
+	path Path
 	pos  int
 	last *node
 }
@@ -40,15 +44,4 @@ type colony struct {
 	rooms   map[string]*node
 	start   *node
 	end     *node
-}
-
-//--------------------------------------------------------------------------------------|
-
-func Solve(input string) ([]string, error) {
-	cln, err := parseInput(input)
-	if err != nil {
-		return nil, err
-	}
-
-	return trySolve(cln)
 }
