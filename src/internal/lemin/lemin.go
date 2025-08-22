@@ -44,3 +44,30 @@ type colony struct {
 	start   *node
 	end     *node
 }
+
+//--------------------------------------------------------------------------------------|
+
+// maxSS := findMaxSS
+// La := 1
+// for (allPaths != maxSS) {
+// 	La += maxSS - curPath.SS+1
+// }
+
+// steps := maxSS + (numPaths + numLems - La - 1)/numPaths
+
+// type variant struct {
+// 	La int
+// 	Paths []Path
+// }
+
+// getSteps(numLems)int
+// Run(numLems)[]string
+
+// type lem struct {
+// 	curPos int
+// 	program []*node
+// 	id int
+// }
+
+// nextStep
+// getId
