@@ -19,7 +19,8 @@ const (
 	SERV_PORT = uint16(8080)
 )
 
-//--------------------------------------------------------------------------------------|
+// --------------------------------------------------------------------------------------|
+var count int
 
 func proxy(w http.ResponseWriter, r *http.Request) {
 	u, _ := url.Parse(TARGET)
@@ -66,6 +67,8 @@ func proxy(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	fmt.Printf("Hello %d\n", count)
+	count++
 
 	w.WriteHeader(resp.StatusCode)
 	w.Write(body)

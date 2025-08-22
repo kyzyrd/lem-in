@@ -355,7 +355,8 @@ func initQueues(paths []Path, antsPerPath []int) [][]*lemState {
 
 func tickMove(paths []Path, queues [][]*lemState) (moves []string, finished int) {
 	numPaths := len(paths)
-	occupied := make(map[*node]*lemState)
+	occupiedRooms := make(map[*node]*lemState)
+	occupiedEdges := make(map[[2]*node]bool)
 
 	defer func() {
 		finished = 0
@@ -378,16 +379,23 @@ func tickMove(paths []Path, queues [][]*lemState) (moves []string, finished int)
 			}
 
 			nextRoom := ant.path[ant.pos]
+			edge := [2]*node{ant.last, nextRoom}
 
 			if nextRoom != ant.path[0] && nextRoom != ant.path[len(ant.path)-1] {
-				if _, busy := occupied[nextRoom]; busy {
+				if _, busy := occupiedRooms[nextRoom]; busy {
 					newQueue = append(newQueue, ant)
 					continue
 				}
 			}
 
+			if occupiedEdges[edge] {
+				newQueue = append(newQueue, ant)
+				continue
+			}
+
 			moves = append(moves, "L"+strconv.Itoa(int(ant.id))+"-"+nextRoom.name)
-			occupied[nextRoom] = ant
+			occupiedRooms[nextRoom] = ant
+			occupiedEdges[edge] = true
 			ant.last = nextRoom
 			ant.pos++
 			newQueue = append(newQueue, ant)
