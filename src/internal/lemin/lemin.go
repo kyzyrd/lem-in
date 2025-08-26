@@ -15,7 +15,20 @@ const (
 type AntID int
 type Path []*node
 
-type lemState struct {
+type intent struct {
+	ant     *lem
+	next    *node
+	edge    [2]*node
+	pathIdx int
+}
+
+type Scheduler struct {
+	paths  []Path
+	queues [][]*lem
+	total  int
+}
+
+type lem struct {
 	id   AntID
 	path Path
 	pos  int
@@ -26,7 +39,6 @@ type node struct {
 	name       string
 	x, y       int
 	mark       nodeMark
-	endStps    map[*node]int
 	neighbores []*node
 }
 

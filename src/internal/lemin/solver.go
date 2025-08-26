@@ -12,8 +12,6 @@ import (
 
 const debugPrintMarks = true
 
-//--------------------------------------------------------------------------------------|
-
 func Solve(input string) ([]string, error) {
 	cln, err := parseInput(input)
 	if err != nil {
@@ -21,8 +19,6 @@ func Solve(input string) ([]string, error) {
 	}
 	return trySolve(cln)
 }
-
-//--------------------------------------------------------------------------------------|
 
 func trySolve(cln colony) ([]string, error) {
 	markNodes(cln.rooms, cln.start, cln.end)
@@ -35,8 +31,6 @@ func trySolve(cln colony) ([]string, error) {
 		return nil, errors.New("no solution exists: end is unreachable from start")
 	}
 
-	calcEndSteps(&cln)
-
 	paths := getAllPaths(&cln)
 	if len(paths) == 0 {
 		return nil, errors.New("no terminal paths found")
@@ -47,9 +41,10 @@ func trySolve(cln colony) ([]string, error) {
 		return nil, errors.New("no suitable path set chosen")
 	}
 
-	antsPerPath := putAnts2Paths(bestPaths, cln.numLems)
+	antsPerPath := distributeAnts(bestPaths, cln.numLems)
 
-	solution := schedule(bestPaths, antsPerPath)
+	s := Schedule(bestPaths, antsPerPath)
+	solution := s.Run()
 	return solution, nil
 }
 
@@ -136,33 +131,6 @@ func bfsWaysBack(start, end *node) (map[*node]*node, bool) {
 
 //--------------------------------------------------------------------------------------|
 
-func calcEndSteps(cln *colony) {
-	for _, nd := range cln.rooms {
-		nd.endStps = make(map[*node]int)
-	}
-
-	queue := []*node{cln.end}
-	distance := map[*node]int{cln.end: 0}
-
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-
-		for _, neighbor := range current.neighbores {
-			if _, ok := distance[neighbor]; !ok {
-				distance[neighbor] = distance[current] + 1
-				queue = append(queue, neighbor)
-			}
-		}
-	}
-
-	for nd, dist := range distance {
-		nd.endStps[cln.end] = dist
-	}
-}
-
-//--------------------------------------------------------------------------------------|
-
 func getAllPaths(cln *colony) []Path {
 	start, end := cln.start, cln.end
 	var paths []Path
@@ -203,21 +171,41 @@ func getAllPaths(cln *colony) []Path {
 
 //--------------------------------------------------------------------------------------|
 
+func pathSteps(p Path) int { return len(p) - 1 }
+
+//--------------------------------------------------------------------------------------|
+
+func pathMetrics(paths []Path) (ss []int, maxSS, La int) {
+	ss = make([]int, len(paths))
+	for i, p := range paths {
+		ss[i] = pathSteps(p)
+		if ss[i] > maxSS {
+			maxSS = ss[i]
+		}
+	}
+	for _, s := range ss {
+		La += maxSS - s + 1
+	}
+	return
+}
+
+//--------------------------------------------------------------------------------------|
+
 func choosePaths(paths []Path, numAnts int, cln *colony) []Path {
 	if len(paths) == 0 {
 		return nil
 	}
 
 	sort.Slice(paths, func(i, j int) bool {
-		return len(paths[i]) < len(paths[j])
+		return pathSteps(paths[i]) < pathSteps(paths[j])
 	})
 
 	shortest := paths[0]
-	shortestSteps := (len(shortest) - 1) + (numAnts - 1)
+	shortestSteps := pathSteps(shortest) + (numAnts - 1)
 
 	limit := terminalCapacity(cln.end, paths)
 	if limit <= 1 {
-		return paths[:1]
+		return []Path{shortest}
 	}
 
 	best := []Path{shortest}
@@ -225,120 +213,67 @@ func choosePaths(paths []Path, numAnts int, cln *colony) []Path {
 
 	for k := 2; k <= limit && k <= len(paths); k++ {
 		candidate := paths[:k]
-		steps := estimateParallel(candidate, numAnts)
+		steps := estimateSteps(candidate, numAnts)
 		if steps < minSteps {
 			minSteps = steps
 			best = candidate
 		}
 	}
-
 	return best
 }
 
 //--------------------------------------------------------------------------------------|
 
-func putAnts2Paths(paths []Path, numAnts int) []int {
+func estimateSteps(paths []Path, numAnts int) int {
+	ss, maxSS, La := pathMetrics(paths)
+
+	if len(paths) == 1 {
+		return ss[0] + (numAnts - 1)
+	}
+
+	numPaths := len(paths)
+	return maxSS + (numAnts-La+numPaths-1)/numPaths
+}
+
+//--------------------------------------------------------------------------------------|
+
+func distributeAnts(paths []Path, numAnts int) []int {
 	num := len(paths)
-	antsPerPath := make([]int, num)
-
 	if num == 1 {
-		antsPerPath[0] = numAnts
-		return antsPerPath
+		return []int{numAnts}
 	}
 
-	remaining := numAnts
+	ss, maxSS, _ := pathMetrics(paths)
 
-	antsPerPath[0] = 1
-	remaining--
+	ants := make([]int, num)
+	assigned := 0
 
-	pathLen := make([]int, num)
-	for i, p := range paths {
-		pathLen[i] = len(p) - 1
+	for i, s := range ss {
+		adv := maxSS - s
+		ants[i] = adv
+		assigned += adv
 	}
 
-	for remaining > 0 {
-		minIdx := 0
-		minVal := pathLen[0] + antsPerPath[0]
-		for i := 1; i < num; i++ {
-			val := pathLen[i] + antsPerPath[i]
-			if val < minVal {
-				minIdx = i
-				minVal = val
-			}
-		}
-		antsPerPath[minIdx]++
+	remaining := numAnts - assigned
+	for i := 0; remaining > 0; i = (i + 1) % num {
+		ants[i]++
 		remaining--
 	}
-
-	return antsPerPath
+	return ants
 }
 
 //--------------------------------------------------------------------------------------|
 
-func estimateParallel(paths []Path, numAnts int) int {
-	load := make([]int, len(paths))
-	pathLen := make([]int, len(paths))
-	for i, path := range paths {
-		pathLen[i] = len(path) - 1
-	}
-
-	for ants := 0; ants < numAnts; ants++ {
-		minIdx := 0
-		minVal := pathLen[0] + load[0]
-		for i := 1; i < len(paths); i++ {
-			val := pathLen[i] + load[i]
-			if val < minVal {
-				minIdx = i
-				minVal = val
-			}
-		}
-		load[minIdx]++
-	}
-
-	maxSteps := 0
-	for i := range paths {
-		steps := pathLen[i] + (load[i] - 1)
-		if steps > maxSteps {
-			maxSteps = steps
-		}
-	}
-	return maxSteps
-}
-
-//--------------------------------------------------------------------------------------|
-
-func schedule(paths []Path, antsPerPath []int) []string {
-	queues := initQueues(paths, antsPerPath)
-	totalAnts := 0
-	for _, antsOnPath := range antsPerPath {
-		totalAnts += antsOnPath
-	}
-
-	var result []string
-	finished := 0
-
-	for finished < totalAnts {
-		moves, finishedNow := tickMove(paths, queues)
-		finished = finishedNow
-
-		if len(moves) > 0 {
-			result = append(result, formatMoves(moves))
-		}
-	}
-
-	return result
-}
-
-//--------------------------------------------------------------------------------------|
-
-func initQueues(paths []Path, antsPerPath []int) [][]*lemState {
-	nextID := AntID(1)
+func Schedule(paths []Path, antsPerPath []int) *Scheduler {
 	numPaths := len(paths)
-	queues := make([][]*lemState, numPaths)
+	queues := make([][]*lem, numPaths)
 
-	for i, antsOnPath := range antsPerPath {
-		for j := 0; j < antsOnPath; j++ {
-			queues[i] = append(queues[i], &lemState{
+	nextID := AntID(1)
+	total := 0
+	for i, onPath := range antsPerPath {
+		total += onPath
+		for j := 0; j < onPath; j++ {
+			queues[i] = append(queues[i], &lem{
 				id:   nextID,
 				path: paths[i],
 				pos:  1,
@@ -348,63 +283,96 @@ func initQueues(paths []Path, antsPerPath []int) [][]*lemState {
 		}
 	}
 
-	return queues
+	return &Scheduler{
+		paths:  paths,
+		queues: queues,
+		total:  total,
+	}
 }
 
 //--------------------------------------------------------------------------------------|
 
-func tickMove(paths []Path, queues [][]*lemState) (moves []string, finished int) {
-	numPaths := len(paths)
-	occupiedRooms := make(map[*node]*lemState)
-	occupiedEdges := make(map[[2]*node]bool)
+func (s *Scheduler) Run() []string {
+	var result []string
+	finished := 0
 
-	defer func() {
-		finished = 0
-		for i := 0; i < numPaths; i++ {
-			for _, ant := range queues[i] {
-				if ant.pos >= len(ant.path) {
-					finished++
-				}
-			}
+	for finished < s.total {
+		moves, fin := s.tick()
+		finished = fin
+		if len(moves) > 0 {
+			result = append(result, formatMoves(moves))
 		}
-	}()
+	}
+	return result
+}
 
-	for i := 0; i < numPaths; i++ {
-		var newQueue []*lemState
+//--------------------------------------------------------------------------------------|
 
-		for _, ant := range queues[i] {
+func (s *Scheduler) tick() (moves []string, finished int) {
+	numPaths := len(s.paths)
+
+	occupiedRooms := make(map[*node]bool)
+	occupiedEdges := make(map[[2]*node]bool)
+	var accepted []intent
+
+	for pi := 0; pi < numPaths; pi++ {
+		path := s.paths[pi]
+		newQueue := make([]*lem, 0, len(s.queues[pi]))
+
+		for _, ant := range s.queues[pi] {
 			if ant.pos >= len(ant.path) {
 				newQueue = append(newQueue, ant)
 				continue
 			}
 
 			nextRoom := ant.path[ant.pos]
-			edge := [2]*node{ant.last, nextRoom}
+			e := [2]*node{ant.last, nextRoom}
 
-			if nextRoom != ant.path[0] && nextRoom != ant.path[len(ant.path)-1] {
-				if _, busy := occupiedRooms[nextRoom]; busy {
+			if nextRoom != path[0] && nextRoom != path[len(path)-1] {
+				if occupiedRooms[nextRoom] {
 					newQueue = append(newQueue, ant)
 					continue
 				}
 			}
 
-			if occupiedEdges[edge] {
+			if occupiedEdges[e] {
 				newQueue = append(newQueue, ant)
 				continue
 			}
 
-			moves = append(moves, "L"+strconv.Itoa(int(ant.id))+"-"+nextRoom.name)
-			occupiedRooms[nextRoom] = ant
-			occupiedEdges[edge] = true
-			ant.last = nextRoom
-			ant.pos++
+			if nextRoom != path[0] && nextRoom != path[len(path)-1] {
+				occupiedRooms[nextRoom] = true
+			}
+			occupiedEdges[e] = true
+			accepted = append(accepted, intent{
+				ant:     ant,
+				next:    nextRoom,
+				edge:    e,
+				pathIdx: pi,
+			})
+
 			newQueue = append(newQueue, ant)
 		}
 
-		queues[i] = newQueue
+		s.queues[pi] = newQueue
 	}
 
-	return moves, 0
+	for _, it := range accepted {
+		it.ant.last = it.next
+		it.ant.pos++
+		moves = append(moves, "L"+strconv.Itoa(int(it.ant.id))+"-"+it.next.name)
+	}
+
+	finished = 0
+	for pi := 0; pi < numPaths; pi++ {
+		for _, ant := range s.queues[pi] {
+			if ant.pos >= len(ant.path) {
+				finished++
+			}
+		}
+	}
+
+	return moves, finished
 }
 
 //--------------------------------------------------------------------------------------|
