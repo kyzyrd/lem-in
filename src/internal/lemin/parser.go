@@ -131,8 +131,8 @@ func getColony(rawCln rawColony) (colony, error) {
 		if a == nil || b == nil {
 			return cln, fmt.Errorf("link refers to unknown room: %s", l)
 		}
-		a.neighbores = append(a.neighbores, b)
-		b.neighbores = append(b.neighbores, a)
+		a.neighbors = append(a.neighbors, b)
+		b.neighbors = append(b.neighbors, a)
 	}
 
 	if rawCln.start != nil {
@@ -179,7 +179,7 @@ func printColony(cln colony) {
 		xStr := fmt.Sprintf("%s%d%s", green, room.x, unset)
 		yStr := fmt.Sprintf("%s%d%s", green, room.y, unset)
 		fmt.Printf("%s {%s;%s}:\n", name, xStr, yStr)
-		for _, neighbore := range room.neighbores {
+		for _, neighbore := range room.neighbors {
 			name = yellow + neighbore.name + unset
 			xStr = fmt.Sprintf("%s%d%s", green, neighbore.x, unset)
 			yStr = fmt.Sprintf("%s%d%s", green, neighbore.y, unset)
