@@ -28,7 +28,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, string(line))
 	}
 
-	fmt.Printf("\ncount steps \033[1;38;2;255;255;0m%d\033[m\n\n", len(solution))
+	fmt.Printf("\ncount steps \033[\033[1;38;2;;255;m%d\033[m\n\n", len(solution))
 }
 
 //--------------------------------------------------------------------------------------|
