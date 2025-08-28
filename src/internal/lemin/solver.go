@@ -2,14 +2,9 @@ package lemin
 
 import (
 	"errors"
-	"fmt"
-	"strconv"
-	"strings"
 )
 
 //--------------------------------------------------------------------------------------|
-
-const debugPrintMarks = true
 
 func Solve(input string) ([]string, error) {
 	cln, err := parseInput(input)
@@ -19,78 +14,25 @@ func Solve(input string) ([]string, error) {
 	return trySolve(cln)
 }
 
+//--------------------------------------------------------------------------------------|
+
 func trySolve(cln colony) ([]string, error) {
-	markNodes(cln.rooms, cln.start, cln.end)
-
-	if debugPrintMarks {
-		printNodeMarks(cln)
-	}
-
 	if !bfsReachable(cln.start, cln.end) {
-		return nil, errors.New("no solution exists: end is unreachable from start")
+		return nil, errors.New("no solution: end unreachable from start")
 	}
 
-	paths := getAllPaths(&cln)
+	flowGraph, nodeIndices, source, sink := buildFlowGraph(&cln)
+
+	flowGraph.maxFlow(source, sink)
+
+	paths := getPaths(flowGraph, nodeIndices, cln.start, cln.end)
 	if len(paths) == 0 {
-		return nil, errors.New("no terminal paths found")
+		return nil, errors.New("no parallel paths found")
 	}
 
 	antsPerPath := distributeAnts(paths, cln.numLems)
-
-	s := Schedule(paths, antsPerPath)
-	solution := s.Run()
-	return solution, nil
-}
-
-//--------------------------------------------------------------------------------------|
-
-func printNodeMarks(cln colony) {
-	marks := []string{
-		"\033[1;38;2;255;255;255;48;2;;;mMARK_PIT_STOP\033[m",
-		"\033[1;38;2;;;;48;2;255;255;255mMARK_HIGWAY\033[m",
-		"\033[1;38;2;;;;48;2;3;165;241mMARK_CROSSROAD\033[m",
-		"\033[1;38;2;;;;48;2;255;;128mMARK_TERMINAL\033[m",
-		"\033[1;38;2;;;;48;2;255;255;mMARK_SE\033[m",
-	}
-	for _, room := range cln.rooms {
-		fmt.Printf("room[%10s] mark %s\n", room.name, marks[room.mark])
-	}
-	fmt.Println()
-}
-
-//--------------------------------------------------------------------------------------|
-
-func markNodes(rooms map[string]*node, start, end *node) {
-	for _, room := range rooms {
-		switch {
-		case room == start || room == end:
-			room.mark = MARK_SE
-		case containsNode(room.neighbors, start) || containsNode(room.neighbors, end):
-			room.mark = MARK_TERMINAL
-		case len(room.neighbors) > 2:
-			room.mark = MARK_CROSSROAD
-		case len(room.neighbors) == 2:
-			a, b := room.neighbors[0], room.neighbors[1]
-			if containsNode(a.neighbors, b) {
-				room.mark = MARK_PIT_STOP
-			} else {
-				room.mark = MARK_HIGHWAY
-			}
-		default:
-			room.mark = MARK_PIT_STOP
-		}
-	}
-}
-
-//--------------------------------------------------------------------------------------|
-
-func containsNode(list []*node, target *node) bool {
-	for _, n := range list {
-		if n == target {
-			return true
-		}
-	}
-	return false
+	scheduler := schedule(paths, antsPerPath)
+	return scheduler.run(), nil
 }
 
 //--------------------------------------------------------------------------------------|
@@ -99,19 +41,15 @@ func bfsReachable(start, end *node) bool {
 	if start == nil || end == nil {
 		return false
 	}
-
 	queue := []*node{start}
 	visited := map[*node]bool{start: true}
-
 	for len(queue) > 0 {
-		currentNode := queue[0]
+		current := queue[0]
 		queue = queue[1:]
-
-		if currentNode == end {
+		if current == end {
 			return true
 		}
-
-		for _, neighbor := range currentNode.neighbors {
+		for _, neighbor := range current.neighbors {
 			if !visited[neighbor] {
 				visited[neighbor] = true
 				queue = append(queue, neighbor)
@@ -119,207 +57,4 @@ func bfsReachable(start, end *node) bool {
 		}
 	}
 	return false
-}
-
-//--------------------------------------------------------------------------------------|
-
-func getAllPaths(cln *colony) []Path {
-	start, end := cln.start, cln.end
-	var paths []Path
-
-	visited := make(map[*node]bool)
-
-	var dfs func(current *node, accumulator Path)
-	dfs = func(current *node, accumulator Path) {
-		visited[current] = true
-		accumulator = append(accumulator, current)
-
-		if current == end {
-			cp := make(Path, len(accumulator))
-			copy(cp, accumulator)
-			paths = append(paths, cp)
-			visited[current] = false
-			return
-		}
-
-		for _, neighbor := range current.neighbors {
-			if visited[neighbor] {
-				continue
-			}
-			if neighbor == end ||
-				neighbor.mark == MARK_TERMINAL ||
-				neighbor.mark == MARK_HIGHWAY ||
-				neighbor.mark == MARK_CROSSROAD {
-				dfs(neighbor, accumulator)
-			}
-		}
-
-		visited[current] = false
-	}
-
-	dfs(start, Path{})
-	return paths
-}
-
-//--------------------------------------------------------------------------------------|
-
-func pathSteps(p Path) int { return len(p) - 1 }
-
-//--------------------------------------------------------------------------------------|
-
-func pathMetrics(paths []Path) (singleSteps []int, maxSS, La int) {
-	singleSteps = make([]int, len(paths))
-	for i, p := range paths {
-		singleSteps[i] = pathSteps(p)
-		if singleSteps[i] > maxSS {
-			maxSS = singleSteps[i]
-		}
-	}
-	for _, step := range singleSteps {
-		La += maxSS - step + 1
-	}
-	return
-}
-
-//--------------------------------------------------------------------------------------|
-
-func distributeAnts(paths []Path, numAnts int) []int {
-	num := len(paths)
-	if num == 1 {
-		return []int{numAnts}
-	}
-
-	singleSteps, maxSS, _ := pathMetrics(paths)
-
-	ants := make([]int, num)
-	assigned := 0
-
-	for i, step := range singleSteps {
-		adv := maxSS - step
-		ants[i] = adv
-		assigned += adv
-	}
-
-	remaining := numAnts - assigned
-	for i := 0; remaining > 0; i = (i + 1) % num {
-		ants[i]++
-		remaining--
-	}
-	return ants
-}
-
-//--------------------------------------------------------------------------------------|
-
-func Schedule(paths []Path, antsPerPath []int) *Scheduler {
-	numPaths := len(paths)
-	queues := make([][]*lem, numPaths)
-
-	nextID := AntID(1)
-	total := 0
-	for i, onPath := range antsPerPath {
-		total += onPath
-		for j := 0; j < onPath; j++ {
-			queues[i] = append(queues[i], &lem{
-				id:   nextID,
-				path: paths[i],
-				pos:  1,
-			})
-			nextID++
-		}
-	}
-
-	return &Scheduler{
-		paths:  paths,
-		queues: queues,
-		total:  total,
-	}
-}
-
-//--------------------------------------------------------------------------------------|
-
-func (s *Scheduler) Run() []string {
-	var result []string
-	finished := 0
-
-	for finished < s.total {
-		moves, fin := s.tick()
-		finished = fin
-		if len(moves) > 0 {
-			result = append(result, formatMoves(moves))
-		}
-	}
-	return result
-}
-
-//--------------------------------------------------------------------------------------|
-
-func (s *Scheduler) tick() (moves []string, finished int) {
-	numPaths := len(s.paths)
-
-	occupiedRooms := make(map[*node]bool)
-	var accepted []intent
-
-	for pi := 0; pi < numPaths; pi++ {
-		path := s.paths[pi]
-		newQueue := make([]*lem, 0, len(s.queues[pi]))
-
-		for _, ant := range s.queues[pi] {
-			if ant.pos >= len(ant.path) {
-				newQueue = append(newQueue, ant)
-				continue
-			}
-
-			nextRoom := ant.path[ant.pos]
-
-			if nextRoom != path[0] && nextRoom != path[len(path)-1] {
-				if occupiedRooms[nextRoom] {
-					newQueue = append(newQueue, ant)
-					continue
-				}
-			}
-
-			if nextRoom != path[0] && nextRoom != path[len(path)-1] {
-				occupiedRooms[nextRoom] = true
-			}
-
-			accepted = append(accepted, intent{
-				ant:     ant,
-				next:    nextRoom,
-				pathIdx: pi,
-			})
-
-			newQueue = append(newQueue, ant)
-		}
-
-		s.queues[pi] = newQueue
-	}
-
-	for _, it := range accepted {
-		it.ant.pos++
-		moves = append(moves, "L"+strconv.Itoa(int(it.ant.id))+"-"+it.next.name)
-	}
-
-	finished = 0
-	for pi := 0; pi < numPaths; pi++ {
-		for _, ant := range s.queues[pi] {
-			if ant.pos >= len(ant.path) {
-				finished++
-			}
-		}
-	}
-
-	return moves, finished
-}
-
-//--------------------------------------------------------------------------------------|
-
-func formatMoves(moves []string) string {
-	var build strings.Builder
-	for i, move := range moves {
-		if i > 0 {
-			build.WriteByte(' ')
-		}
-		build.WriteString(move)
-	}
-	return build.String()
 }

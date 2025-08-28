@@ -38,10 +38,10 @@ func getRawColony(input string) (rawColony, error) {
 
 	ruleRegex := strings.Join([]string{
 		`^[ \t]*(\d+)[ \t]*$`, // number of ants
-		`^[ \t]*([a-zA-KM-Z0-9_]+)[ \t]+(-?\d{1,9})[ \t]+(-?\d{1,9})[ \t]*$`, // room
-		`^[ \t]*(##[ \t]*start)[ \t]*$`,                                      // start
-		`^[ \t]*(##[ \t]*end)[ \t]*$`,                                        // end
-		`^[ \t]*([a-zA-KM-Z0-9_]+[ \t]*-[ \t]*[a-zA-KM-Z0-9_]+)[ \t]*$`,      // link
+		`^[ \t]*([a-zA-Z0-9_]+)[ \t]+(-?\d{1,9})[ \t]+(-?\d{1,9})[ \t]*$`, // room
+		`^[ \t]*(##[ \t]*start)[ \t]*$`,                                   // start
+		`^[ \t]*(##[ \t]*end)[ \t]*$`,                                     // end
+		`^[ \t]*([a-zA-Z0-9_]+[ \t]*-[ \t]*[a-zA-Z0-9_]+)[ \t]*$`,         // link
 	}, "|")
 
 	re := regexp.MustCompile(ruleRegex)
@@ -76,11 +76,17 @@ func getRawColony(input string) (rawColony, error) {
 			rawCln.rooms = append(rawCln.rooms, room)
 
 			if expectStart {
+				if rawCln.start != nil {
+					return rawCln, errors.New("ERROR: invalid data format")
+				}
 				rawCln.start = new(string)
 				*rawCln.start = match[2]
 				expectStart = false
 			}
 			if expectEnd {
+				if rawCln.end != nil {
+					return rawCln, errors.New("ERROR: invalid data format")
+				}
 				rawCln.end = new(string)
 				*rawCln.end = match[2]
 				expectEnd = false
@@ -95,6 +101,13 @@ func getRawColony(input string) (rawColony, error) {
 		case match[7] != "":
 			rawCln.links = append(rawCln.links, match[7])
 		}
+	}
+
+	if expectStart {
+		return rawCln, errors.New("ERROR: invalid data format")
+	}
+	if expectEnd {
+		return rawCln, errors.New("ERROR: invalid data format")
 	}
 
 	return rawCln, nil
@@ -114,6 +127,14 @@ func getColony(rawCln rawColony) (colony, error) {
 			return cln, fmt.Errorf("invalid room format: %s", r)
 		}
 		name := parts[0]
+		if strings.HasPrefix(name, "L") {
+			return cln, fmt.Errorf("invalid room name (cannot start with 'L'): %s", name)
+		}
+
+		if _, exists := cln.rooms[name]; exists {
+			return cln, fmt.Errorf("duplicate room name found: %s", name)
+		}
+
 		x, err1 := strconv.Atoi(parts[1])
 		y, err2 := strconv.Atoi(parts[2])
 		if err1 != nil || err2 != nil {
@@ -131,8 +152,10 @@ func getColony(rawCln rawColony) (colony, error) {
 		if a == nil || b == nil {
 			return cln, fmt.Errorf("link refers to unknown room: %s", l)
 		}
-		a.neighbors = append(a.neighbors, b)
-		b.neighbors = append(b.neighbors, a)
+		if a != cln.end {
+			a.neighbors = append(a.neighbors, b)
+		}
+
 	}
 
 	if rawCln.start != nil {
