@@ -3,14 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <title>Lem-in Visualizer</title>
-  <style>
-    #canvas { border: 1px solid #000; }
-  </style>
+  <link rel="stylesheet" href="index.css">
 </head>
 <body>
-  <input type="file" id="fileInput">
-  <button id="runBtn">Run</button>
-  <canvas id="canvas" width="800" height="600"></canvas>
+  <!-- Левый верх -->
+  <div class="cell">
+    <canvas id="canvas" width="400" height="300"></canvas>
+  </div>
+
+  <!-- Правый верх -->
+  <div class="cell">
+    <div id="controls">
+      <input type="file" id="fileInput">
+      <button id="runBtn">Run</button>
+    </div>
+    <h3>Входные данные:</h3>
+    <div id="inputData"></div>
+  </div>
+
+  <!-- Левый низ -->
+  <div class="cell">
+    <h2 id="stepsCount">Количество шагов: 0</h2>
+  </div>
+
+  <!-- Правый низ -->
+  <div class="cell">
+    <h3>Решение (шаги муравьёв):</h3>
+    <div id="solution"></div>
+  </div>
 
   <script src="app.js"></script>
 </body>

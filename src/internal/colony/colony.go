@@ -3,9 +3,10 @@ package colony
 //--------------------------------------------------------------------------------------|
 
 type Node struct {
-	Name      string
-	X, Y      int
-	Neighbors []*Node
+	Name      string  `json:"Name"`
+	X         int     `json:"X"`
+	Y         int     `json:"Y"`
+	Neighbors []*Node `json:"-"`
 }
 
 type Colony struct {

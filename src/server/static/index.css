@@ -1,0 +1,38 @@
+body {
+  margin: 0;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 5px;
+}
+
+.cell {
+  border: 1px solid #ccc;
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+#canvas {
+  width: 100%;
+  height: 100%;
+  border: 1px solid #000;
+}
+
+#inputData, #solution {
+  white-space: pre-wrap;
+  font-family: monospace;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+#stepsCount {
+  font-size: 32px;
+  font-weight: bold;
+  color: darkred;
+}
+
+#controls {
+  margin-bottom: 10px;
+}
