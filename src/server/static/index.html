@@ -8,22 +8,30 @@
 <body>
   <!-- Левый верх -->
   <div class="cell">
-    <canvas id="canvas" width="400" height="300"></canvas>
+    <canvas id="canvas"></canvas>
   </div>
 
   <!-- Правый верх -->
   <div class="cell">
     <div id="controls">
-      <input type="file" id="fileInput">
-      <button id="runBtn">Run</button>
+      <div class="controls-row">
+        <input type="file" id="fileInput">
+        <button id="runBtn">Init</button>
+      </div>
+      <div class="controls-row">
+        <button id="prevBtn">Prev</button>
+        <button id="nextBtn">Next</button>
+        <button id="playBtn">Play</button>
+      </div>
     </div>
+
     <h3>Входные данные:</h3>
-    <div id="inputData"></div>
+    <pre id="inputData"></pre>
   </div>
 
   <!-- Левый низ -->
   <div class="cell">
-    <h2 id="stepsCount">Количество шагов: 0</h2>
+    <h2 id="stepCounter">Step: 0 / 0</h2>
   </div>
 
   <!-- Правый низ -->
