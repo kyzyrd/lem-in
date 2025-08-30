@@ -11,6 +11,10 @@ import (
 
 type AntID int
 
+func (id AntID) String() string {
+	return strconv.Itoa(int(id))
+}
+
 type Ant struct {
 	id   AntID
 	path flow.Path
@@ -48,7 +52,7 @@ func (s *Scheduler) Tick() []string {
 	occupiedTunnels := map[string]bool{}
 
 	for pi, path := range s.paths {
-		newQ := []*Ant{}
+		newQ := s.queues[pi][:0]
 		for _, ant := range s.queues[pi] {
 			if ant.pos >= len(path)-1 {
 				continue
@@ -61,7 +65,7 @@ func (s *Scheduler) Tick() []string {
 				if ant.pos < len(path)-1 {
 					occupiedRooms[to] = true
 				}
-				moves = append(moves, "L"+strconv.Itoa(int(ant.id))+"-"+to.Name)
+				moves = append(moves, "L"+ant.id.String()+"-"+to.Name)
 				if ant.pos == len(path)-1 {
 					s.finished++
 					continue

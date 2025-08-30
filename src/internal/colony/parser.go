@@ -38,36 +38,42 @@ func getRawColony(input string) (RawColony, error) {
 		if line == "" || (strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "##")) {
 			continue
 		}
+
 		switch {
 		case reAntLine.MatchString(line):
-			n, err := strconv.Atoi(line)
-			if err != nil || n < 1 {
-				return raw, errors.New("ERROR: invalid number of ants")
+			if err := parseAntLine(line, &raw); err != nil {
+				return raw, err
 			}
-			raw.NumAnts = n
+
 		case reRoomLine.MatchString(line):
-			parts := strings.Fields(line)
-			raw.Rooms = append(raw.Rooms, line)
+			if err := parseRoomLine(line, &raw, &expectStart, &expectEnd); err != nil {
+				return raw, err
+			}
+
+		case strings.HasPrefix(line, "##"):
+			if err := parseDirective(line, &raw, &expectStart, &expectEnd); err != nil {
+				return raw, err
+			}
+
+		case reLinkLine.MatchString(line):
 			if expectStart {
-				raw.Start = &parts[0]
-				expectStart = false
+				return raw, errors.New("ERROR: ##start must be followed by a room, not a link")
 			}
 			if expectEnd {
-				raw.End = &parts[0]
-				expectEnd = false
+				return raw, errors.New("ERROR: ##end must be followed by a room, not a link")
 			}
-		case strings.HasPrefix(line, "##"):
-			switch line {
-			case "##start":
-				expectStart = true
-			case "##end":
-				expectEnd = true
-			}
-		case reLinkLine.MatchString(line):
 			raw.Links = append(raw.Links, line)
+
 		default:
 			return raw, fmt.Errorf("ERROR: unknown line format: %s", line)
 		}
+	}
+
+	if expectStart {
+		return raw, errors.New("ERROR: ##start must be followed by a room")
+	}
+	if expectEnd {
+		return raw, errors.New("ERROR: ##end must be followed by a room")
 	}
 
 	if raw.NumAnts < 1 || len(raw.Rooms) == 0 || len(raw.Links) == 0 || raw.Start == nil || raw.End == nil {
@@ -78,17 +84,77 @@ func getRawColony(input string) (RawColony, error) {
 
 //--------------------------------------------------------------------------------------|
 
+func parseAntLine(line string, raw *RawColony) error {
+	n, err := strconv.Atoi(line)
+	if err != nil || n < 1 {
+		return errors.New("ERROR: invalid number of ants")
+	}
+	raw.NumAnts = n
+	return nil
+}
+
+//--------------------------------------------------------------------------------------|
+
+func parseRoomLine(line string, raw *RawColony, expectStart, expectEnd *bool) error {
+	parts := strings.Fields(line)
+	raw.Rooms = append(raw.Rooms, line)
+
+	if *expectStart {
+		if raw.Start != nil {
+			return errors.New("ERROR: invalid data format (multiple starts)")
+		}
+		raw.Start = &parts[0]
+		*expectStart = false
+	}
+	if *expectEnd {
+		if raw.End != nil {
+			return errors.New("ERROR: invalid data format (multiple ends)")
+		}
+		raw.End = &parts[0]
+		*expectEnd = false
+	}
+	return nil
+}
+
+//--------------------------------------------------------------------------------------|
+
+func parseDirective(line string, raw *RawColony, expectStart, expectEnd *bool) error {
+	switch line {
+	case "##start":
+		if raw.Start != nil {
+			return errors.New("ERROR: invalid data format (duplicate ##start)")
+		}
+		if *expectStart {
+			return errors.New("ERROR: ##start must be followed by a room")
+		}
+		*expectStart = true
+	case "##end":
+		if raw.End != nil {
+			return errors.New("ERROR: invalid data format (duplicate ##end)")
+		}
+		if *expectEnd {
+			return errors.New("ERROR: ##end must be followed by a room")
+		}
+		*expectEnd = true
+	}
+	return nil
+}
+
+//--------------------------------------------------------------------------------------|
+
 func buildColony(raw RawColony) (Colony, error) {
 	cln := Colony{NumAnts: raw.NumAnts, Rooms: make(map[string]*Node)}
+	coords := make(map[string]bool)
 
 	for _, line := range raw.Rooms {
 		parts := strings.Fields(line)
 		name := parts[0]
-		if strings.HasPrefix(name, "L") || cln.Rooms[name] != nil {
-			return cln, fmt.Errorf("ERROR: invalid or duplicate room: %s", name)
-		}
 		x, _ := strconv.Atoi(parts[1])
 		y, _ := strconv.Atoi(parts[2])
+
+		if err := validateRoom(name, x, y, cln.Rooms, coords); err != nil {
+			return cln, err
+		}
 		cln.Rooms[name] = &Node{Name: name, X: x, Y: y}
 	}
 
@@ -105,5 +171,29 @@ func buildColony(raw RawColony) (Colony, error) {
 	cln.Start = cln.Rooms[*raw.Start]
 	cln.End = cln.Rooms[*raw.End]
 
+	if *raw.Start == *raw.End {
+		return cln, fmt.Errorf("ERROR: start and end cannot be the same room: %s", *raw.Start)
+	}
+	if cln.Start.X == cln.End.X && cln.Start.Y == cln.End.Y {
+		return cln, fmt.Errorf("ERROR: start and end cannot have the same coordinates: (%d, %d)", cln.Start.X, cln.Start.Y)
+	}
+
 	return cln, nil
+}
+
+//--------------------------------------------------------------------------------------|
+
+func validateRoom(name string, x, y int, rooms map[string]*Node, coords map[string]bool) error {
+	if strings.HasPrefix(strings.ToLower(name), "l") {
+		return fmt.Errorf("ERROR: invalid room name (cannot start with 'L' or 'l'): %s", name)
+	}
+	if rooms[name] != nil {
+		return fmt.Errorf("ERROR: duplicate room: %s", name)
+	}
+	coordKey := fmt.Sprintf("%d,%d", x, y)
+	if coords[coordKey] {
+		return fmt.Errorf("ERROR: duplicate coordinates: (%d, %d)", x, y)
+	}
+	coords[coordKey] = true
+	return nil
 }
