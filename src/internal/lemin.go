@@ -24,7 +24,7 @@ func Solve(input string) ([]string, error) {
 
 func trySolve(cln colony.Colony) ([]string, error) {
 	graph, indices, source, sink := flow.BuildFlowGraph(&cln)
-	graph.MaxFlow(source, sink)
+	graph.Dinic(source, sink)
 	paths := flow.GetPaths(graph, indices, cln.Start, cln.End)
 	if len(paths) == 0 {
 		return nil, errors.New("ERROR: no solution")

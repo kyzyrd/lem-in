@@ -29,68 +29,69 @@ func (g *FlowGraph) AddEdge(from, to, cap int) {
 
 //--------------------------------------------------------------------------------------|
 
-func (g *FlowGraph) MaxFlow(source, sink int) int {
-	total := 0
-	for {
-		parentV, parentE, found := g.findAugPath(source, sink)
-		if !found {
-			break
+func (g *FlowGraph) Dinic(s, t int) int {
+	flow := 0
+	level := make([]int, len(g.Adj))
+	for g.bfs(s, t, level) {
+		ptr := make([]int, len(g.Adj))
+		for {
+			pushed := g.dfs(s, t, math.MaxInt32, level, ptr)
+			if pushed == 0 {
+				break
+			}
+			flow += pushed
 		}
-		bottleneck := g.findBottleneck(source, sink, parentV, parentE)
-		g.augment(source, sink, parentV, parentE, bottleneck)
-		total += bottleneck
 	}
-	return total
+	return flow
 }
 
 //--------------------------------------------------------------------------------------|
 
-func (g *FlowGraph) findAugPath(source, sink int) ([]int, []int, bool) {
-	vCount := len(g.Adj)
-	parentV := make([]int, vCount)
-	parentE := make([]int, vCount)
-	for i := range parentV {
-		parentV[i], parentE[i] = -1, -1
+func (g *FlowGraph) bfs(s, t int, level []int) bool {
+	for i := range level {
+		level[i] = -1
 	}
-	parentV[source] = source
-	queue := []int{source}
-
+	queue := []int{s}
+	level[s] = 0
 	for len(queue) > 0 {
-		cur := queue[0]
+		v := queue[0]
 		queue = queue[1:]
-		for i, e := range g.Adj[cur] {
-			if e.Cap-e.Flow > 0 && parentV[e.To] == -1 {
-				parentV[e.To], parentE[e.To] = cur, i
-				if e.To == sink {
-					return parentV, parentE, true
-				}
+		for _, e := range g.Adj[v] {
+			if e.Cap-e.Flow > 0 && level[e.To] == -1 {
+				level[e.To] = level[v] + 1
 				queue = append(queue, e.To)
 			}
 		}
 	}
-	return nil, nil, false
+	return level[t] != -1
 }
 
 //--------------------------------------------------------------------------------------|
 
-func (g *FlowGraph) findBottleneck(source, sink int, parentV, parentE []int) int {
-	b := math.MaxInt32
-	for v := sink; v != source; v = parentV[v] {
-		u, idx := parentV[v], parentE[v]
-		if res := g.Adj[u][idx].Cap - g.Adj[u][idx].Flow; res < b {
-			b = res
+func (g *FlowGraph) dfs(v, t, pushed int, level []int, ptr []int) int {
+	if v == t {
+		return pushed
+	}
+	for ; ptr[v] < len(g.Adj[v]); ptr[v]++ {
+		i := ptr[v]
+		e := &g.Adj[v][i]
+		if e.Cap-e.Flow > 0 && level[e.To] == level[v]+1 {
+			tr := g.dfs(e.To, t, min(pushed, e.Cap-e.Flow), level, ptr)
+			if tr > 0 {
+				e.Flow += tr
+				g.Adj[e.To][e.Rev].Flow -= tr
+				return tr
+			}
 		}
 	}
-	return b
+	return 0
 }
 
 //--------------------------------------------------------------------------------------|
 
-func (g *FlowGraph) augment(source, sink int, parentV, parentE []int, b int) {
-	for v := sink; v != source; v = parentV[v] {
-		u, idx := parentV[v], parentE[v]
-		g.Adj[u][idx].Flow += b
-		rev := g.Adj[u][idx].Rev
-		g.Adj[v][rev].Flow -= b
+func min(a, b int) int {
+	if a < b {
+		return a
 	}
+	return b
 }

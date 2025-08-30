@@ -2,8 +2,9 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Lem-in Visualizer</title>
+  <title>lem-in visualizer</title>
   <link rel="stylesheet" href="index.css">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <!-- Левый верх -->
@@ -16,7 +17,7 @@
     <div id="controls">
       <div class="controls-row">
         <input type="file" id="fileInput">
-        <button id="runBtn">Init</button>
+        <button id="initBtn">Init</button>
       </div>
       <div class="controls-row">
         <button id="prevBtn">Prev</button>
@@ -25,8 +26,8 @@
       </div>
     </div>
 
-    <h3>Входные данные:</h3>
-    <pre id="inputData"></pre>
+    <h3>Input data:</h3>
+    <div id="inputData"></div>
   </div>
 
   <!-- Левый низ -->
@@ -36,7 +37,7 @@
 
   <!-- Правый низ -->
   <div class="cell">
-    <h3>Решение (шаги муравьёв):</h3>
+    <h3>Solution (ants' steps):</h3>
     <div id="solution"></div>
   </div>
 

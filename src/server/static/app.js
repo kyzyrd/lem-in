@@ -17,39 +17,50 @@ let endRoom = "";
 let ants = {}; 
 let isPlaying = false;
 
+function setFont() {
+  ctx.font = '15px "Roboto", sans-serif'; 
+}
+setFont()
+
 // ---------------------------- Run ----------------------------
-document.getElementById('runBtn').onclick = () => {
+document.getElementById('initBtn').onclick = () => {
   const fileInput = document.getElementById('fileInput');
   const file = fileInput.files[0];
   if (!file) {
     alert("Please select a file first.");
     return;
   }
-  const formData = new FormData();
-  formData.append("file", file);
 
-  fetch("/api/run", { method: "POST", body: formData })
-    .then(res => res.json())
-    .then(data => {
-      if (data.error) {
-        alert("Error: " + data.error);
-        return;
-      }
-      rooms = normalizeRooms(data.rooms, canvas.width, canvas.height);
-      links = data.links;
-      antMoves = data.ant_moves;
-      startRoom = data.start;
-      endRoom = data.end;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const fileContent = reader.result;  
+    document.getElementById("inputData").textContent = fileContent;  
+    
+    const formData = new FormData();
+    formData.append("file", file);
 
-      step = 0;
-      ants = {};
+    fetch("/api/run", { method: "POST", body: formData })
+      .then(res => res.json())
+      .then(data => {
+        if (data.error) {
+          alert("Error: " + data.error);
+          return;
+        }
+        rooms = normalizeRooms(data.rooms, canvas.width, canvas.height);
+        links = data.links;
+        antMoves = data.ant_moves;
+        startRoom = data.start;
+        endRoom = data.end;
 
-      document.getElementById("inputData").textContent = data.input || "";
-      document.getElementById("solution").textContent = antMoves.join("\n");
+        step = 0;
+        ants = {};
 
-      updateStepCounter();
-      drawGraph(rooms, links, startRoom, endRoom);
-    });
+        document.getElementById("solution").textContent = antMoves.join("\n");
+        updateStepCounter();
+        drawGraph(rooms, links, startRoom, endRoom);
+      });
+  };
+  reader.readAsText(file);  
 };
 
 // ---------------------------- Play (автоматическая анимация) ----------------------------

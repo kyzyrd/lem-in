@@ -8,7 +8,7 @@ A Go implementation of the **Lem-in** problem: guide ants from a start room to a
 - Parses and validates input (number of ants, rooms, tunnels).  
 - Builds a graph of rooms with bidirectional tunnels.  
 - Splits rooms into in/out rooms to enforce capacity constraints.  
-- Uses **maximum flow** and path extraction to find parallel routes.  
+- Uses **Dinic's Algorithm** for maximum flow and path extraction to find parallel routes.  
 - Distributes ants across paths to minimize total steps.  
 - Schedules ant movements step by step, avoiding collisions.  
 - ANSI-colored debug output (optional).  
@@ -64,7 +64,7 @@ lem-in/
   +------------------+          +------------------+
   |   colony/parser  |          |     flow/        |
   |  - parseInput()  |          | - BuildFlowGraph |
-  |  - validate      |          | - maxFlow        |
+  |  - validate      |          | - Dinic(s,t)     |
   +--------+---------+          | - extractPaths   |
            |                    +--------+---------+
            |                             |
